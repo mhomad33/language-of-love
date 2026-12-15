@@ -1048,6 +1048,7 @@ window.LoveScene = (function () {
     });
     // map word index -> (petal, point)
     var petalMap = new Int32Array(NW);
+    var wordCell = new Int32Array(NW);
     var petalPts = new Array(NW);
     var k = 0;
     flower.petals.forEach(function (p, pi) {
@@ -1056,7 +1057,9 @@ window.LoveScene = (function () {
       for (var q = 0; q < p.pts.length && k < NW; q++, k++) {
         petalMap[k] = pi;
         petalPts[k] = p.pts[q];
-        words.setCell(k, cells[Math.floor(rng() * nLang) * 2 + (rng() < 0.35 ? 1 : 0)], 0.026 + rng() * 0.030);
+        var cidx = Math.floor(rng() * nLang) * 2 + (rng() < 0.35 ? 1 : 0);
+        wordCell[k] = cidx;
+        words.setCell(k, cells[cidx], 0.026 + rng() * 0.030);
         var pt2 = p.pts[q];
         var mix = p.hue * 0.45 + pt2.t * 0.55;
         var pc = mixc(deep, PINK_SOFT, mix * 0.92 + pt2.shade * 0.12);
@@ -1070,6 +1073,15 @@ window.LoveScene = (function () {
       petalPts[k] = null;
       words.setCell(k, cells[Math.floor(rng() * nLang) * 2], 0.04);
       words.setColor(k, ROSE.r, ROSE.g, ROSE.b, 0.3);
+    }
+
+    var wordPetalColor = words.color.slice();
+    var wordPetalSize = words.size.slice();
+    var wordPetalAlpha = words.alpha.slice();
+    var wordAspect = new Float32Array(NW);
+    for (var wa = 0; wa < NW; wa++) {
+      var hgt = words.size[wa * 2 + 1] || 0.03;
+      wordAspect[wa] = words.size[wa * 2] / hgt;
     }
 
     var group = new THREE.Group();
@@ -1242,6 +1254,10 @@ window.LoveScene = (function () {
       cloudAlpha: cloudAlpha,
       greenIdx: greenIdx,
       NW: NW,
+      wordPetalColor: wordPetalColor,
+      wordPetalSize: wordPetalSize,
+      wordPetalAlpha: wordPetalAlpha,
+      wordAspect: wordAspect,
       mixc: mixc,
       PINK: PINK,
       PINK_SOFT: PINK_SOFT,
@@ -1257,8 +1273,13 @@ window.LoveScene = (function () {
 </script>
 <script>
 /* Language_of_Love — timeline
- * One 25 second film. Everything is a pure function of t, so the page can be
- * scrubbed, screenshotted and replayed without drift.
+ * One 25 second film, matched to the reference reel:
+ *   0 – 13.6   big readable phrases tumbling in the dark
+ *   13.6–16.8  they converge into a swirl and the camera pushes through
+ *   16.8–22.4  a rose made of those words, close and slightly from above
+ *   22.4–25    the camera pulls back to the whole flower; the quote fades in
+ * Everything is a pure function of t, so the page can be scrubbed,
+ * screenshotted and replayed without drift.
  */
 window.LoveAnim = (function () {
 
@@ -1271,15 +1292,13 @@ window.LoveAnim = (function () {
   function easeOut(x) { var t = clamp(x, 0, 1); return 1 - Math.pow(1 - t, 3); }
 
   var CAM = [
-    [0.0, [0.00, 0.55, 15.8], [0.00, 0.10, 0.0]],
-    [4.5, [0.00, 0.35, 13.6], [0.00, 0.05, -0.6]],
-    [8.0, [0.00, 0.15, 12.2], [0.00, 0.00, 1.4]],
-    [9.6, [0.00, 0.05, 11.6], [0.00, 0.00, 3.6]],
-    [13.4, [0.36, 0.05, 11.3], [0.16, 0.00, 4.4]],
-    [16.2, [0.10, 0.45, 10.6], [0.00, 0.25, 0.4]],
-    [19.2, [0.06, 0.75, 7.6], [0.00, 0.85, 0.2]],
-    [21.8, [0.02, 1.44, 4.5], [0.00, 1.46, 0.0]],
-    [25.0, [0.00, 1.52, 2.85], [0.00, 1.52, 0.0]]
+    [0.0,  [0.10, 0.20, 14.6], [0.00, 0.05, 0.0]],
+    [6.0,  [-0.28, 0.10, 13.4], [0.00, 0.00, 0.0]],
+    [13.0, [0.16, 0.15, 13.0], [0.00, 0.10, 0.0]],
+    [16.0, [0.00, 1.00, 4.9], [0.00, 1.05, 0.0]],
+    [18.0, [0.55, 3.00, 4.2], [0.00, 1.25, 0.0]],
+    [22.2, [0.35, 2.80, 3.9], [0.00, 1.20, 0.0]],
+    [25.0, [0.00, 1.05, 13.2], [0.00, 0.55, 0.0]]
   ];
 
   function cameraAt(t) {
@@ -1293,6 +1312,15 @@ window.LoveAnim = (function () {
     };
   }
 
+  /* stable per-word randomness, so the composition never changes between runs */
+  function hash(i) {
+    var x = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  var MINT = { r: 0.56, g: 0.94, b: 0.74 };
+  var PINK = { r: 1.0, g: 0.42, b: 0.75 };
+
   function make(S) {
     var petals = S.flower.petals;
     var np = petals.length;
@@ -1301,6 +1329,20 @@ window.LoveAnim = (function () {
         byA = new Float32Array(np), brA = new Float32Array(np), grA = new Float32Array(np);
 
     var lookAt = new THREE.Vector3();
+    var NW = S.NW;
+    var bigH = new Float32Array(NW), cloudR = new Float32Array(NW),
+        cloudG = new Float32Array(NW), cloudB = new Float32Array(NW),
+        baseRot = new Float32Array(NW), cloudA = new Float32Array(NW);
+    for (var q = 0; q < NW; q++) {
+      var big = hash(q + 11) < 0.030;
+      bigH[q] = big ? 0.30 + 0.55 * hash(q) : 0.085;
+      var mint = hash(q + 91) < 0.62;
+      cloudR[q] = mint ? MINT.r : PINK.r;
+      cloudG[q] = mint ? MINT.g : PINK.g;
+      cloudB[q] = mint ? MINT.b : PINK.b;
+      baseRot[q] = (hash(q + 7) - 0.5) * 0.22;
+      cloudA[q] = big ? 0.55 : 0.06;
+    }
 
     function update(t) {
       var cam = cameraAt(t);
@@ -1309,122 +1351,104 @@ window.LoveAnim = (function () {
       S.camera.lookAt(lookAt);
 
       /* ---- global drift ---- */
-      S.group.rotation.y = 0.026 * t + (t > 17 ? 0.016 * (t - 17) : 0);
-      var breathe = 1 + 0.005 * Math.sin(t * 1.1);
+      S.group.rotation.y = 0.030 * t;
+      var breathe = 1 + 0.006 * Math.sin(t * 1.1);
       S.group.scale.setScalar(breathe);
 
-      /* ---- word morph ---- */
-      var tBud = smooth(5.6, 8.8, t);
-      var tPetal = smooth(12.4, 14.6, t);
-      var open = smooth(14.6, 21.4, t);
-      var grow = 0.58 + 0.42 * open;
-
-      var alpha = (1 - smooth(9.3, 10.4, t)) + smooth(11.9, 13.2, t);
-      var closeDim = 1 - 0.52 * smooth(19.0, 22.2, t);
-      if (alpha > 1) alpha = 1;
+      /* ---- words: cloud -> petals ---- */
+      var conv = smooth(13.0, 16.0, t);          /* fly into the flower */
+      var swirl = Math.sin(Math.PI * conv) * 1.6; /* twist on the way in */
 
       var W = S.words;
-      var cloud = S.cloud, bud = S.bud, pm = S.petalMap, pp = S.petalPts;
+      var cloud = S.cloud, pm = S.petalMap, pp = S.petalPts;
+      var aspect = S.wordAspect, pSize = S.wordPetalSize, pAlpha = S.wordPetalAlpha,
+          pColor = S.wordPetalColor;
 
-      if (tPetal > 0.001) {
-        /* the bloom opens ring by ring, outer petals first: each ring runs its
-           own 3.8s window, so the whole opening is readable over ~6.8s */
+      if (conv > 0.001) {
         for (var p = 0; p < np; p++) {
           var pt = petals[p];
           var around = ((pt.yaw || 0) % (Math.PI * 2)) / (Math.PI * 2);
-          var lag = (pt.ringDepth || 0) * 0.50 + around * 0.55;
-          var op = smooth(14.6 + lag, 18.6 + lag, t);
+          var lag = (pt.ringDepth || 0) * 0.55 + around * 0.45;
+          var op = smooth(15.2 + lag, 18.4 + lag, t);
           var tilt = 0.10 + (pt.open - 0.10) * op;
           ctA[p] = Math.cos(tilt); stA[p] = Math.sin(tilt);
           cyA[p] = Math.cos(pt.yaw); syA[p] = Math.sin(pt.yaw);
-          byA[p] = pt.baseY - (1 - op) * 0.55;
+          byA[p] = pt.baseY - (1 - op) * 0.45;
           brA[p] = pt.baseR;
-          grA[p] = 0.58 + 0.42 * op;
+          grA[p] = 0.62 + 0.38 * op;
         }
       }
 
-      for (var i = 0; i < S.NW; i++) {
+      var ca = Math.cos(swirl), sa = Math.sin(swirl);
+      var rotT = t * 0.16;
+
+      for (var i = 0; i < NW; i++) {
         var o = i * 3;
         var x = cloud[o], y = cloud[o + 1], z = cloud[o + 2];
-        if (tBud > 0) {
-          x = lerp(x, bud[o], tBud);
-          y = lerp(y, bud[o + 1], tBud);
-          z = lerp(z, bud[o + 2], tBud);
+
+        /* swirl the cloud inwards as it converges */
+        var sx = x * ca - z * sa;
+        var sz = x * sa + z * ca;
+        x = lerp(sx, x, 1 - swirl / 1.6 * 0.4);
+        z = lerp(sz, z, 1 - swirl / 1.6 * 0.4);
+
+        var pi = pm[i];
+        var petalGrow = 1 + 0.55 * smooth(15.4, 18.4, t);
+        var hh = lerp(bigH[i], pSize[i * 2 + 1] * petalGrow, conv);
+        var pa = pi >= 0 ? Math.min(0.9, pAlpha[i] * 1.3) * (1 - 0.35 * smooth(16.5, 19.0, t)) : 0.0;
+        var a = lerp(cloudA[i], pa, conv);
+
+        if (pi >= 0 && conv > 0.001) {
+          var ptc = petals[pi], qq = pp[i];
+          var g = grA[pi];
+          var px = qq.x * g, py = qq.y * g, pz = qq.z * g;
+          var y1 = py * ctA[pi] - pz * stA[pi];
+          var z1 = py * stA[pi] + pz * ctA[pi];
+          var fx = px * cyA[pi] + z1 * syA[pi] + cyA[pi] * brA[pi];
+          var fz = -px * syA[pi] + z1 * cyA[pi] + syA[pi] * brA[pi];
+          var fy = y1 + byA[pi];
+          x = lerp(x, fx, conv);
+          y = lerp(y, fy, conv);
+          z = lerp(z, fz, conv);
         }
-        var a = alpha;
-        if (tPetal > 0.001) {
-          var pi = pm[i];
-          if (pi >= 0) {
-            var q = pp[i];
-            var g = grA[pi];
-            var px = q.x * g, py = q.y * g, pz = q.z * g;
-            var y1 = py * ctA[pi] - pz * stA[pi];
-            var z1 = py * stA[pi] + pz * ctA[pi];
-            var fx = px * cyA[pi] + z1 * syA[pi] + cyA[pi] * brA[pi];
-            var fz = -px * syA[pi] + z1 * cyA[pi] + syA[pi] * brA[pi];
-            var fy = y1 + byA[pi];
-            x = lerp(x, fx, tPetal);
-            y = lerp(y, fy, tPetal);
-            z = lerp(z, fz, tPetal);
-            if (t > 14) a *= 1;
-          } else {
-            a *= 1 - tPetal;
-          }
-        }
+
         W.center[o] = x; W.center[o + 1] = y; W.center[o + 2] = z;
-        /* close up the petals stack additively and blow out to white, so ease
-           the per-word alpha back as the camera moves in */
-        W.alpha[i] = a * (S.cloudAlpha[i] * 0.6 + 0.4) * closeDim;
+        W.size[i * 2 + 1] = hh;
+        W.size[i * 2] = hh * aspect[i];
+        W.rot[i] = baseRot[i] + rotT * (0.4 + hash(i + 3));
+        W.color[o] = lerp(cloudR[i], pColor[o], conv);
+        W.color[o + 1] = lerp(cloudG[i], pColor[o + 1], conv);
+        W.color[o + 2] = lerp(cloudB[i], pColor[o + 2], conv);
+        W.alpha[i] = a;
       }
       W.aCenter.needsUpdate = true;
       W.aAlpha.needsUpdate = true;
+      W.aSize.needsUpdate = true;
+      W.aRot.needsUpdate = true;
+      W.aColor.needsUpdate = true;
 
       /* ---- stem and leaves draw on ---- */
-      var draw = smooth(14.4, 20.6, t);
+      var draw = smooth(16.6, 20.6, t);
       var F = S.flora;
       for (var f = 0; f < S.floraData.length; f++) {
         var d = S.floraData[f];
-        F.alpha[f] = smooth(d.t - 0.10, d.t + 0.04, draw) * (t > 14 ? 1 : 0);
+        F.alpha[f] = smooth(d.t - 0.10, d.t + 0.04, draw);
       }
       F.aAlpha.needsUpdate = true;
-      S.floraGroup.visible = t > 14.2;
+      S.floraGroup.visible = t > 16.2;
 
-      /* ---- wall ---- */
-      var wallOn = 0;
-      for (var w = 0; w < S.wall.count; w++) {
-        var delay = S.wallDelay[w];
-        var inA = smooth(9.5 + delay * 0.7, 10.9 + delay * 0.7, t);
-        var outA = 1 - smooth(12.6 + delay * 0.35, 14.0 + delay * 0.35, t);
-        var wa = inA * outA * 0.9;
-        var e = easeOut(inA);
-        var wo = w * 3;
-        S.wall.center[wo] = lerp(S.wallStart[wo], S.wallHome[wo], e);
-        S.wall.center[wo + 1] = lerp(S.wallStart[wo + 1], S.wallHome[wo + 1], e) + Math.sin(t * 0.7 + w) * 0.012;
-        S.wall.center[wo + 2] = lerp(S.wallStart[wo + 2], S.wallHome[wo + 2], e);
-        S.wall.alpha[w] = wa;
-        wallOn = Math.max(wallOn, wa);
-      }
-      S.wall.aCenter.needsUpdate = true;
-      S.wall.aAlpha.needsUpdate = true;
-      S.wall.mesh.visible = wallOn > 0.001;
-
-      /* ---- petal passing the lens ---- */
-      var ca = smooth(10.2, 11.9, t) * (1 - smooth(13.8, 15.4, t));
-      for (var c = 0; c < S.curtain.count; c++) {
-        S.curtain.alpha[c] = ca * 0.42;
-      }
-      S.curtain.aAlpha.needsUpdate = true;
-      S.curtain.mesh.visible = ca > 0.001;
+      /* ---- no word wall in this cut ---- */
+      S.wall.mesh.visible = false;
+      S.curtain.mesh.visible = false;
 
       /* ---- glow ---- */
-      S.headGlow.material.opacity = 0.22 * smooth(15.5, 19.5, t);
-      S.headGlow.visible = t > 15;
-      S.budGlow.material.opacity = 0.55 * smooth(6.0, 8.2, t) * (1 - smooth(9.6, 10.6, t));
-      S.budGlow.visible = t > 6 && t < 10.8;
+      S.headGlow.material.opacity = 0.10 * smooth(16.4, 20.0, t) * (1 - smooth(22.6, 24.4, t));
+      S.headGlow.visible = t > 16.4;
+      S.budGlow.visible = false;
 
       /* ---- stars ---- */
       S.starMat.uniforms.uTime.value = t;
-      S.starMat.uniforms.uOpacity.value = 0.35 + 0.35 * smooth(12, 18, t);
+      S.starMat.uniforms.uOpacity.value = 0.30 + 0.30 * smooth(18, 24, t);
 
       S.renderer.render(S.scene, S.camera);
     }
@@ -1654,7 +1678,7 @@ window.LoveEditor = (function () {
   }
 
   function hud(t) {
-    var prog = easeOut(t / 7.2);
+    var prog = easeOut(t / 12.0);
     var n = Math.round(START_SENTENCES + (TOTAL_SENTENCES - START_SENTENCES) * prog);
     if (n > TOTAL_SENTENCES) n = TOTAL_SENTENCES;
     countEl.textContent = fmt(n);
@@ -1663,14 +1687,14 @@ window.LoveEditor = (function () {
     timerEl.textContent = "00:" + (s < 10 ? "0" : "") + s;
 
     var phase = 0;
-    if (t >= 9.2) phase = 1;
-    if (t >= 14.6) phase = 2;
+    if (t >= 13.6) phase = 1;
+    if (t >= 17.0) phase = 2;
     if (t >= 23.0) phase = 3;
     for (var i = 0; i < phaseEls.length; i++) {
       phaseEls[i].classList.toggle("is-on", i === phase);
     }
 
-    quoteEl.style.opacity = String(clamp((t - 22.4) / 1.4, 0, 1));
+    quoteEl.style.opacity = String(clamp((t - 23.0) / 1.5, 0, 1));
   }
 
   function frame(now) {
