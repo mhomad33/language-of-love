@@ -858,6 +858,155 @@ window.LoveFlower = (function () {
 
 </script>
 <script>
+/* LoveHead - the v8 rose bloom, painted once into a square canvas. */
+(function (root) {
+  function paint(SIZE, opts) {
+    SIZE = SIZE || 1024;
+    var W = 820, H = 820, cx = 410, cy = 410;
+    var src = document.createElement("canvas");
+    src.width = W; src.height = H;
+    var ctx = src.getContext("2d");
+    ctx.clearRect(0, 0, W, H);
+    const WORDS=["Seni seviyorum","Ik hou van jou","Miluji tě","Ich liebe dich","Ti amo","أحبك","사랑해","मैं तुमसे प्यार","Te amo","Jag älskar dig","Mwen renmen ou","Eu te amo","S'agapo","Volim te","Kocham cię","Anh yêu em","愛してる","Mahal kita","Main tumse pyar","Nakupenda","Unë të dua","Σ'αγαπώ","Ngiyakuthanda","Ik hâld fan dy"];
+    let wi=0; const nw=()=>WORDS[(wi++)%WORDS.length];
+    let S=987654321; const rnd=()=>{S=(S*1103515245+12345)&0x7fffffff; return S/0x7fffffff;};
+    
+    function petalShape(len,wid,notch){
+      const p=new Path2D(); const w=wid*len;
+      p.moveTo(0,0);
+      p.bezierCurveTo(len*0.10,-w*1.25, len*0.80,-w*1.15, len*0.99,-w*0.34);
+      p.bezierCurveTo(len*1.06,-w*0.10, len*(1.0+notch),-w*0.02, len*0.92,0);
+      p.bezierCurveTo(len*(1.0+notch), w*0.02, len*1.06, w*0.10, len*0.99, w*0.34);
+      p.bezierCurveTo(len*0.80, w*1.15, len*0.10, w*1.25, 0,0);
+      p.closePath(); return p;
+    }
+    
+    function drawPetal(a,r0,len,wid,light,alpha,notch,rim){
+  const path=petalShape(len,wid,notch);
+  ctx.save();
+  ctx.translate(cx+Math.cos(a)*r0, cy+Math.sin(a)*r0*0.66);
+  ctx.rotate(a); ctx.scale(1,0.74);
+  ctx.globalAlpha=alpha;
+  const g=ctx.createLinearGradient(0,0,len*1.05,0);
+  g.addColorStop(0,`hsl(340 82% ${light-26}%)`);
+  g.addColorStop(0.55,`hsl(336 90% ${light}%)`);
+  g.addColorStop(1,`hsl(332 96% ${Math.min(93,light+16)}%)`);
+  ctx.fillStyle=g; ctx.fill(path);
+  ctx.save();
+  ctx.clip(path);
+  ctx.font='12px "DejaVu Sans", sans-serif'; ctx.textBaseline='middle';
+  for(let y=-len*1.2;y<len*1.2;y+=15){
+    for(let x=-24;x<len*1.3;x+=112){
+      ctx.fillStyle=`hsla(342, 100%, ${Math.min(97,light+34)}%, 0.42)`;
+      ctx.fillText(nw(), x+(Math.abs(y)%30?26:0), y);
+    }
+  }
+  ctx.restore();
+  const cg=ctx.createLinearGradient(0,0,len*0.5,0);
+  cg.addColorStop(0,'rgba(60,0,28,0.55)'); cg.addColorStop(1,'rgba(60,0,28,0)');
+  ctx.fillStyle=cg; ctx.fill(path);
+  ctx.shadowColor=`hsla(334,100%,${Math.min(96,light+40)}%,0.55)`; ctx.shadowBlur=9;
+  ctx.strokeStyle=`hsla(334,100%,${Math.min(96,light+40)}%,${rim})`; ctx.lineWidth=1.1;
+  ctx.stroke(path);
+  ctx.restore();
+}
+const N=44, petals=[];
+    for(let i=0;i<N;i++){
+      const t=i/(N-1);
+      const rad=128*Math.pow(1-t,1.12)+0.5;
+      const len=238*(1-0.55*t)*(0.92+rnd()*0.16);
+      const wid=(0.58+rnd()*0.14)+0.03*Math.sin(i*2.1);
+      petals.push({i,t,a:i*2.39996+rnd()*0.10, rad:rad*(0.96+rnd()*0.09), len, wid,
+        light:46+34*t, alpha:1, notch:0.03+rnd()*0.04, rim:0.16+0.10*t});
+    }
+    petals.sort((p,q)=>q.rad-p.rad);
+    for(const p of petals) drawPetal(p.a,p.rad,p.len,p.wid,p.light,p.alpha,p.notch,p.rim);
+    // bigger, tighter spiral core
+    for(let k=0;k<7;k++){
+      drawPetal(k*1.62+0.4, 1.2+k*0.8, 62-k*5.5, 0.92-k*0.05, 84-k*1.2, 1, 0.015, 0.30);
+    }
+    
+    if (window.RAW) return src;
+    // measure the painted bloom, then crop a centred square around it
+    var probe = document.createElement("canvas");
+    probe.width = 205; probe.height = 205;
+    var pg = probe.getContext("2d");
+    pg.drawImage(src, 0, 0, W, H, 0, 0, 205, 205);
+    var px = pg.getImageData(0, 0, 205, 205).data;
+    var x0 = 205, y0 = 205, x1 = -1, y1 = -1;
+    for (var yy = 0; yy < 205; yy++) for (var xx = 0; xx < 205; xx++) {
+      if (px[(yy * 205 + xx) * 4 + 3] > 170) {
+        if (xx < x0) x0 = xx; if (xx > x1) x1 = xx;
+        if (yy < y0) y0 = yy; if (yy > y1) y1 = yy;
+      }
+    }
+    var k = W / 205;
+    var bw = (x1 - x0 + 1) * k, bh = (y1 - y0 + 1) * k;
+    var bcx = (x0 + (x1 - x0) / 2) * k, bcy = (y0 + (y1 - y0) / 2) * k;
+    var side = Math.max(bw, bh) * 1.16;
+    var out = document.createElement("canvas");
+    out.width = SIZE; out.height = SIZE;
+    var g2 = out.getContext("2d");
+    g2.drawImage(src, bcx - side / 2, bcy - side / 2, side, side, 0, 0, SIZE, SIZE);
+    return out;
+  }
+  root.LoveHead = { paint: paint };
+})(window);
+</script>
+<script>
+/* the canvas head, on a camera-facing plane above the word-stem */
+window.LoveHead3D = (function () {
+  function ss(a, b, x) {
+    var t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  function build(opts) {
+    opts = opts || {};
+    var size = opts.size || 1024;
+    var canvas = LoveHead.paint(size, { seed: opts.seed || 987654321 });
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.minFilter = THREE.LinearMipMapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = opts.anisotropy || 4;
+    tex.needsUpdate = true;
+
+    var mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      opacity: 0,
+      side: THREE.DoubleSide
+    });
+    var geo = new THREE.PlaneGeometry(2.55, 2.55);
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, 1.52, 0);
+    mesh.renderOrder = 50;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    return { mesh: mesh, mat: mat, canvas: canvas, size: size };
+  }
+
+  function update(head, t, camera) {
+    if (!head) return;
+    var s = ss(14.6, 16.8, t);
+    var grow = 0.60 + 0.40 * s;
+    head.mat.opacity = s;
+    head.mesh.visible = s > 0.002;
+    var far = ss(23.0, 25.4, t);
+    head.mesh.scale.set(grow * (1.28 + 0.92 * far), grow * (1 + 0.42 * far), 1);
+    head.mesh.position.set(0, 1.34 + 0.18 * s + 0.12 * far, 0);
+    if (camera) {
+      head.mesh.quaternion.copy(camera.quaternion);
+      head.mesh.rotateX(-0.42);
+    }
+  }
+
+  return { build: build, update: update };
+})();
+</script>
+<script>
 /* Language_of_Love — scene
  * Everything is drawn as one thing: a word. Thousands of instanced quads
  * sampling a canvas atlas, additive, no textures on disk.
@@ -995,7 +1144,8 @@ window.LoveScene = (function () {
   function init(canvas, atlas, opts) {
     opts = opts || {};
     var rng = mulberry32(20240303);
-    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: opts.lite ? false : true, alpha: false, powerPreference: "high-performance" });
+    var still = /[?&]t=/.test(window.location.search);
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: opts.lite ? false : true, alpha: false, preserveDrawingBuffer: still, powerPreference: "high-performance" });
     renderer.setClearColor(0x000000, 1);
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
@@ -1114,6 +1264,10 @@ window.LoveScene = (function () {
     var group = new THREE.Group();
     group.add(words.mesh);
     scene.add(group);
+
+    /* ---------- the head: a canvas rose on a camera-facing plane ---------- */
+    var rose = LoveHead3D.build({ size: opts.lite ? 768 : 1024, anisotropy: 4 });
+    group.add(rose.mesh);
 
     /* ---------- stem and leaves ---------- */
     var floraData = [];
@@ -1273,6 +1427,7 @@ window.LoveScene = (function () {
       budGlow: budGlow,
       starMat: starMat,
       flower: flower,
+      rose: rose,
       petalMap: petalMap,
       petalPts: petalPts,
       cloud: cloud,
@@ -1322,10 +1477,11 @@ window.LoveAnim = (function () {
     [0.0,  [0.10, 0.20, 14.6], [0.00, 0.05, 0.0]],
     [6.0,  [-0.28, 0.10, 13.4], [0.00, 0.00, 0.0]],
     [13.0, [0.16, 0.15, 13.0], [0.00, 0.10, 0.0]],
-    [16.0, [0.00, 1.45, 7.8], [0.00, 1.10, 0.0]],
-    [18.0, [1.05, 3.85, 8.8], [0.00, 1.55, 0.0]],
-    [22.2, [0.70, 3.55, 8.2], [0.00, 1.48, 0.0]],
-    [25.0, [0.00, 1.15, 10.9], [0.00, 0.62, 0.0]]
+    [16.0, [0.28, 2.75, 6.30], [0.00, 1.55, 0.0]],
+    [17.0, [0.42, 3.40, 5.55], [0.00, 1.55, 0.0]],
+    [20.0, [0.02, 2.80, 4.05], [0.00, 1.50, 0.0]],
+    [22.2, [0.42, 3.35, 5.30], [0.00, 1.54, 0.0]],
+    [25.0, [0.00, 1.45, 11.0], [0.00, 0.80, 0.0]]
   ];
 
   function cameraAt(t) {
@@ -1455,12 +1611,27 @@ window.LoveAnim = (function () {
       W.aRot.needsUpdate = true;
       W.aColor.needsUpdate = true;
 
+      /* ---- the rose blooms ---- */
+      if (S.rose) LoveHead3D.update(S.rose, t, S.camera);
+      var wordsGone = 1 - smooth(14.2, 15.8, t);
+      if (wordsGone < 0.999) {
+        for (var wi = 0; wi < NW; wi++) W.alpha[wi] *= wordsGone;
+        W.aAlpha.needsUpdate = true;
+      }
+
       /* ---- stem and leaves draw on ---- */
       var draw = smooth(16.6, 20.6, t);
       var F = S.flora;
       for (var f = 0; f < S.floraData.length; f++) {
         var d = S.floraData[f];
         F.alpha[f] = smooth(d.t - 0.10, d.t + 0.04, draw);
+      }
+      var stemCut = smooth(16.2, 17.6, t) * (1 - smooth(23.2, 24.6, t));
+      if (stemCut > 0.001) {
+        for (var f2 = 0; f2 < S.floraData.length; f2++) {
+          var d2 = S.floraData[f2];
+          if (d2.y > 0.10) F.alpha[f2] *= (1 - 0.86 * stemCut);
+        }
       }
       F.aAlpha.needsUpdate = true;
       S.floraGroup.visible = t > 16.2;
