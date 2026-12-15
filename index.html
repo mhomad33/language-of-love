@@ -1056,7 +1056,7 @@ window.LoveScene = (function () {
       for (var q = 0; q < p.pts.length && k < NW; q++, k++) {
         petalMap[k] = pi;
         petalPts[k] = p.pts[q];
-        words.setCell(k, cells[Math.floor(rng() * nLang) * 2 + (rng() < 0.35 ? 1 : 0)], 0.017 + rng() * 0.019);
+        words.setCell(k, cells[Math.floor(rng() * nLang) * 2 + (rng() < 0.35 ? 1 : 0)], 0.026 + rng() * 0.030);
         var pt2 = p.pts[q];
         var mix = p.hue * 0.45 + pt2.t * 0.55;
         var pc = mixc(deep, PINK_SOFT, mix * 0.92 + pt2.shade * 0.12);
@@ -1277,8 +1277,9 @@ window.LoveAnim = (function () {
     [9.6, [0.00, 0.05, 11.6], [0.00, 0.00, 3.6]],
     [13.4, [0.36, 0.05, 11.3], [0.16, 0.00, 4.4]],
     [16.2, [0.10, 0.45, 10.6], [0.00, 0.25, 0.4]],
-    [20.0, [0.00, 0.55, 9.9], [0.00, 0.30, 0.0]],
-    [25.0, [0.00, 0.52, 9.2], [0.00, 0.32, 0.0]]
+    [19.2, [0.06, 0.75, 7.6], [0.00, 0.85, 0.2]],
+    [21.8, [0.02, 1.44, 4.5], [0.00, 1.46, 0.0]],
+    [25.0, [0.00, 1.52, 2.85], [0.00, 1.52, 0.0]]
   ];
 
   function cameraAt(t) {
@@ -1319,6 +1320,7 @@ window.LoveAnim = (function () {
       var grow = 0.58 + 0.42 * open;
 
       var alpha = (1 - smooth(9.3, 10.4, t)) + smooth(11.9, 13.2, t);
+      var closeDim = 1 - 0.52 * smooth(19.0, 22.2, t);
       if (alpha > 1) alpha = 1;
 
       var W = S.words;
@@ -1370,7 +1372,9 @@ window.LoveAnim = (function () {
           }
         }
         W.center[o] = x; W.center[o + 1] = y; W.center[o + 2] = z;
-        W.alpha[i] = a * (S.cloudAlpha[i] * 0.6 + 0.4);
+        /* close up the petals stack additively and blow out to white, so ease
+           the per-word alpha back as the camera moves in */
+        W.alpha[i] = a * (S.cloudAlpha[i] * 0.6 + 0.4) * closeDim;
       }
       W.aCenter.needsUpdate = true;
       W.aAlpha.needsUpdate = true;
