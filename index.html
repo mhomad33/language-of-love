@@ -695,10 +695,10 @@ window.LoveFlower = (function () {
   var HEAD_Y = 1.7;
 
   var RINGS = [
-    { n: 10, len: 2.10, width: 1.24, tilt: 1.16, baseY: 1.10, baseR: 0.62, curl: 0.46, bend: 0.58, hue: 0.06, dens: 0.85 },
-    { n: 9, len: 1.92, width: 1.14, tilt: 0.88, baseY: 1.34, baseR: 0.48, curl: 0.40, bend: 0.42, hue: 0.22, dens: 1.0 },
-    { n: 8, len: 1.68, width: 1.02, tilt: 0.62, baseY: 1.58, baseR: 0.34, curl: 0.34, bend: 0.28, hue: 0.42, dens: 1.15 },
-    { n: 7, len: 1.36, width: 0.84, tilt: 0.40, baseY: 1.78, baseR: 0.22, curl: 0.28, bend: 0.16, hue: 0.62, dens: 1.3 },
+    { n: 9, len: 2.05, width: 1.30, tilt: 1.22, baseY: 1.10, baseR: 0.62, curl: 0.68, bend: 0.92, hue: 0.06, dens: 0.85 },
+    { n: 8, len: 1.90, width: 1.20, tilt: 0.92, baseY: 1.34, baseR: 0.48, curl: 0.60, bend: 0.70, hue: 0.22, dens: 1.0 },
+    { n: 7, len: 1.66, width: 1.06, tilt: 0.66, baseY: 1.58, baseR: 0.34, curl: 0.52, bend: 0.50, hue: 0.42, dens: 1.15 },
+    { n: 6, len: 1.34, width: 0.88, tilt: 0.42, baseY: 1.78, baseR: 0.22, curl: 0.44, bend: 0.34, hue: 0.62, dens: 1.3 },
     { n: 5, len: 1.02, width: 0.60, tilt: 0.18, baseY: 1.92, baseR: 0.10, curl: 0.22, bend: 0.07, hue: 0.86, dens: 1.5 }
   ];
 
@@ -743,11 +743,14 @@ window.LoveFlower = (function () {
     return [x, y, z];
   }
 
-  // Scatter word anchors across one petal, along its fibres.
+  // Scatter word anchors across one petal, along its fibres, plus a
+  // denser outline so the petal's edge reads as a rim at close range.
   function fillPetal(p, count, rng) {
     var pts = [];
-    var strokes = Math.max(8, Math.round(Math.sqrt(count) * 2.1));
-    var per = Math.max(2, Math.round(count / strokes));
+    var rimBudget = Math.max(26, Math.round(count * 0.20));
+    var inner = Math.max(20, count - rimBudget);
+    var strokes = Math.max(8, Math.round(Math.sqrt(inner) * 2.1));
+    var per = Math.max(2, Math.round(inner / strokes));
     for (var s = 0; s < strokes; s++) {
       var v0 = (s / (strokes - 1)) * 1.84 - 0.92;
       var drift = (rng() - 0.5) * 0.22;
@@ -760,8 +763,24 @@ window.LoveFlower = (function () {
         q[0] += (rng() - 0.5) * 0.05;
         q[1] += (rng() - 0.5) * 0.05;
         q[2] += (rng() - 0.5) * 0.05;
-        pts.push({ x: q[0], y: q[1], z: q[2], t: u, v: v, shade: rng() });
+        pts.push({ x: q[0], y: q[1], z: q[2], t: u, v: v, shade: rng(), rim: 0 });
       }
+    }
+    // both side edges
+    var half = Math.round(rimBudget * 0.36);
+    for (var r = 0; r < half; r++) {
+      var side = (r % 2) ? 1 : -1;
+      var uu = 0.10 + (r / Math.max(1, half - 1)) * 0.84;
+      var vv = side * (0.90 + rng() * 0.06);
+      var qe = petalSurface(p, uu, vv);
+      pts.push({ x: qe[0], y: qe[1], z: qe[2], t: uu, v: vv, shade: rng(), rim: 1 });
+    }
+    // the tip arc
+    var tip = Math.max(6, rimBudget - half);
+    for (var r2 = 0; r2 < tip; r2++) {
+      var vt = -0.88 + (r2 / Math.max(1, tip - 1)) * 1.76;
+      var qt = petalSurface(p, 0.95 + rng() * 0.04, vt);
+      pts.push({ x: qt[0], y: qt[1], z: qt[2], t: 0.97, v: vt, shade: rng(), rim: 1 });
     }
     p.pts = pts;
     return pts.length;
@@ -1059,13 +1078,21 @@ window.LoveScene = (function () {
         petalPts[k] = p.pts[q];
         var cidx = Math.floor(rng() * nLang) * 2 + (rng() < 0.35 ? 1 : 0);
         wordCell[k] = cidx;
-        words.setCell(k, cells[cidx], 0.026 + rng() * 0.030);
         var pt2 = p.pts[q];
         var mix = p.hue * 0.45 + pt2.t * 0.55;
         var pc = mixc(deep, PINK_SOFT, mix * 0.92 + pt2.shade * 0.12);
-        var av = Math.abs(pt2.v);
-        var rim = (1 - 0.75 * smoothstepJS(0.62, 1.0, av)) * (1 - 0.55 * smoothstepJS(0.86, 1.0, pt2.t));
-        words.setColor(k, pc[0], pc[1], pc[2], (0.08 + rng() * 0.14) * lift * rim);
+        if (pt2.rim && (p.ringDepth === 1 || p.ringDepth === 2)) {
+          // the petal's outline: a few crisp, bright words that trace the edge
+          var edge = mixc(PINK_SOFT, new THREE.Color(0xffe2f0), 0.35 + rng() * 0.4);
+          words.setCell(k, cells[cidx], 0.030 + rng() * 0.016);
+          words.setColor(k, edge[0], edge[1], edge[2], (0.13 + rng() * 0.13) * lift);
+        } else {
+          words.setCell(k, cells[cidx], 0.024 + rng() * 0.026);
+          var av = Math.abs(pt2.v);
+          var rim = (1 - 0.80 * smoothstepJS(0.55, 1.0, av)) * (1 - 0.60 * smoothstepJS(0.80, 1.0, pt2.t));
+          var ringDim = p.ringDepth === 0 ? 0.55 : (p.ringDepth === 1 ? 0.85 : 1);
+          words.setColor(k, pc[0], pc[1], pc[2], (0.05 + rng() * 0.10) * lift * rim * ringDim);
+        }
       }
     });
     for (; k < NW; k++) {
@@ -1097,9 +1124,9 @@ window.LoveScene = (function () {
     var flora = new Words(atlas, floraData.length);
     floraData.forEach(function (p, idx) {
       flora.setPos(idx, p.x, p.y, p.z);
-      flora.setCell(idx, cells[Math.floor(rng() * nLang) * 2], p.kind === 0 ? 0.022 + rng() * 0.012 : 0.020 + rng() * 0.010);
+      flora.setCell(idx, cells[Math.floor(rng() * nLang) * 2], p.kind === 0 ? 0.022 + rng() * 0.012 : 0.028 + rng() * 0.014);
       var gc = mixc(GREEN, MINT, 0.25 + p.shade * 0.55);
-      flora.setColor(idx, gc[0], gc[1], gc[2], 0.06 + rng() * 0.12);
+      flora.setColor(idx, gc[0], gc[1], gc[2], p.kind === 0 ? 0.05 + rng() * 0.10 : 0.16 + rng() * 0.18);
       flora.rot[idx] = (rng() - 0.5) * 0.3;
     });
     flora.material.uniforms.uIntensity.value = 1.15;
@@ -1214,7 +1241,7 @@ window.LoveScene = (function () {
       m.position.set(x, y, z);
       return m;
     }
-    var headGlow = glow(0xff3f9e, 7.2, 5.4, 0, 1.75, -0.9, 0.22);
+    var headGlow = glow(0xff3f9e, 7.2, 5.4, 0, 1.75, -0.9, 0.04);
     var budGlow = glow(0xff2f96, 3.6, 3.2, 0, 0.1, 1.4, 0.55);
     scene.add(headGlow);
     scene.add(budGlow);
@@ -1295,10 +1322,10 @@ window.LoveAnim = (function () {
     [0.0,  [0.10, 0.20, 14.6], [0.00, 0.05, 0.0]],
     [6.0,  [-0.28, 0.10, 13.4], [0.00, 0.00, 0.0]],
     [13.0, [0.16, 0.15, 13.0], [0.00, 0.10, 0.0]],
-    [16.0, [0.00, 1.00, 4.9], [0.00, 1.05, 0.0]],
-    [18.0, [0.55, 3.00, 4.2], [0.00, 1.25, 0.0]],
-    [22.2, [0.35, 2.80, 3.9], [0.00, 1.20, 0.0]],
-    [25.0, [0.00, 1.05, 13.2], [0.00, 0.55, 0.0]]
+    [16.0, [0.00, 1.45, 7.8], [0.00, 1.10, 0.0]],
+    [18.0, [0.70, 2.50, 6.8], [0.00, 2.18, 0.0]],
+    [22.2, [0.46, 2.38, 6.4], [0.00, 2.12, 0.0]],
+    [25.0, [0.00, 1.05, 8.6], [0.00, 0.85, 0.0]]
   ];
 
   function cameraAt(t) {
@@ -1334,14 +1361,15 @@ window.LoveAnim = (function () {
         cloudG = new Float32Array(NW), cloudB = new Float32Array(NW),
         baseRot = new Float32Array(NW), cloudA = new Float32Array(NW);
     for (var q = 0; q < NW; q++) {
-      var big = hash(q + 11) < 0.030;
-      bigH[q] = big ? 0.30 + 0.55 * hash(q) : 0.085;
+      var near = S.cloud[q * 3 + 2] > 1.2;
+      var big = near && hash(q + 11) < 0.042;
+      bigH[q] = big ? 0.85 + 0.70 * hash(q) : 0.10;
       var mint = hash(q + 91) < 0.62;
       cloudR[q] = mint ? MINT.r : PINK.r;
       cloudG[q] = mint ? MINT.g : PINK.g;
       cloudB[q] = mint ? MINT.b : PINK.b;
-      baseRot[q] = (hash(q + 7) - 0.5) * 0.22;
-      cloudA[q] = big ? 0.55 : 0.06;
+      baseRot[q] = (hash(q + 7) - 0.5) * 0.10;
+      cloudA[q] = big ? 0.95 : 0.05;
     }
 
     function update(t) {
@@ -1415,7 +1443,7 @@ window.LoveAnim = (function () {
         W.center[o] = x; W.center[o + 1] = y; W.center[o + 2] = z;
         W.size[i * 2 + 1] = hh;
         W.size[i * 2] = hh * aspect[i];
-        W.rot[i] = baseRot[i] + rotT * (0.4 + hash(i + 3));
+        W.rot[i] = baseRot[i] + rotT * 0.18 * (0.4 + hash(i + 3));
         W.color[o] = lerp(cloudR[i], pColor[o], conv);
         W.color[o + 1] = lerp(cloudG[i], pColor[o + 1], conv);
         W.color[o + 2] = lerp(cloudB[i], pColor[o + 2], conv);
