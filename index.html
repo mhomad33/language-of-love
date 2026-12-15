@@ -148,6 +148,27 @@ body {
   letter-spacing: 0;
 }
 
+.replay {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 5;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(12, 12, 16, 0.55);
+  color: rgba(255, 255, 255, 0.62);
+  font: 400 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.2s ease, color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.replay:hover, .replay:focus-visible { opacity: 1; color: #fff; }
+.replay:active { transform: scale(0.94); }
+
 .quote {
   position: absolute;
   left: 7%;
@@ -326,6 +347,7 @@ body {
         </div>
       </div>
       <p class="quote" id="quote">Love has no language,<br>yet every language knows how to express it.</p>
+      <button class="replay" id="replay" type="button" aria-label="Replay the film" title="Replay">&#8635;</button>
       <div class="vignette"></div>
     </div>
 
@@ -510,7 +532,10 @@ window.LOVE_JSON_TEXT = (function () {
  * quad. One atlas, 256 cells, no font files fetched at runtime.
  */
 window.LoveAtlas = (function () {
-  var COLS = 8, ROWS = 32, CW = 512, CH = 128;
+  var COLS = 8, ROWS = 32;
+  /* Phones get a 2048x2048 atlas: 4096x4096 is at the very edge of what a
+     mobile browser will allocate, and a rejected atlas leaves the scene black. */
+  var CW = 512, CH = 128;
 
   var STACKS = {
     arabic: "'Noto Sans Arabic','Noto Naskh Arabic','Geeza Pro',serif",
@@ -570,7 +595,10 @@ window.LoveAtlas = (function () {
   }
 
   // One cell per (language, style). style 0 = as written, 1 = second voice.
-  function build() {
+  function build(opts) {
+    opts = opts || {};
+    if (opts.cellW) CW = opts.cellW;
+    if (opts.cellH) CH = opts.cellH;
     var canvas = document.createElement("canvas");
     canvas.width = COLS * CW;
     canvas.height = ROWS * CH;
@@ -613,14 +641,14 @@ window.LoveAtlas = (function () {
   function paint(ctx, idx, text, family, weight, rtl) {
     var col = idx % COLS, row = Math.floor(idx / COLS);
     var x0 = col * CW, y0 = row * CH;
-    var pad = 26;
+    var pad = Math.round(CW * 0.051);
     var size = Math.round(CH * 0.52);
     var font = weight + " " + size + "px " + family;
     ctx.font = font;
     var w = ctx.measureText(text).width;
     var maxW = CW - pad * 2;
     if (w > maxW) {
-      size = Math.max(18, Math.floor(size * maxW / w));
+      size = Math.max(Math.round(CH * 0.14), Math.floor(size * maxW / w));
       font = weight + " " + size + "px " + family;
       ctx.font = font;
       w = ctx.measureText(text).width;
@@ -634,10 +662,10 @@ window.LoveAtlas = (function () {
     ctx.fillStyle = "#ffffff";
     var tx = x0 + pad, ty = y0 + CH / 2;
     ctx.shadowColor = "rgba(255,255,255,0.50)";
-    ctx.shadowBlur = 30;
+    ctx.shadowBlur = Math.round(CH * 0.235);
     ctx.fillText(text, tx, ty);
     ctx.shadowColor = "rgba(255,255,255,0.75)";
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = Math.round(CH * 0.094);
     ctx.fillText(text, tx, ty);
     ctx.shadowBlur = 0;
     ctx.fillText(text, tx, ty);
@@ -945,9 +973,10 @@ window.LoveScene = (function () {
     return [a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t];
   }
 
-  function init(canvas, atlas) {
+  function init(canvas, atlas, opts) {
+    opts = opts || {};
     var rng = mulberry32(20240303);
-    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: opts.lite ? false : true, alpha: false, powerPreference: "high-performance" });
     renderer.setClearColor(0x000000, 1);
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
@@ -957,7 +986,7 @@ window.LoveScene = (function () {
     var nLang = window.LOVE_DATA.languages.length;
 
     /* ---------- the words: cloud -> bud -> petals ---------- */
-    var NW = 4600;
+    var NW = opts.words || 4600;
     var words = new Words(atlas, NW);
     var cloud = new Float32Array(NW * 3);
     var bud = new Float32Array(NW * 3);
@@ -1095,7 +1124,7 @@ window.LoveScene = (function () {
     scene.add(wall.mesh);
 
     /* ---------- a petal passing the lens ---------- */
-    var CURN = 300;
+    var CURN = opts.curtain || 300;
     var curtain = new Words(atlas, CURN);
     var curtainHome = new Float32Array(CURN * 3);
     for (var ci = 0; ci < CURN; ci++) {
@@ -1114,7 +1143,7 @@ window.LoveScene = (function () {
     scene.add(curtain.mesh);
 
     /* ---------- stars ---------- */
-    var SN = 260;
+    var SN = opts.stars || 260;
     var starGeo = new THREE.BufferGeometry();
     var sp = new Float32Array(SN * 3);
     var ssize = new Float32Array(SN);
@@ -1285,25 +1314,30 @@ window.LoveAnim = (function () {
 
       /* ---- word morph ---- */
       var tBud = smooth(5.6, 8.8, t);
-      var tPetal = smooth(13.4, 15.4, t);
-      var open = smooth(13.9, 18.6, t);
+      var tPetal = smooth(12.4, 14.6, t);
+      var open = smooth(14.6, 21.4, t);
       var grow = 0.58 + 0.42 * open;
 
-      var alpha = (1 - smooth(9.3, 10.4, t)) + smooth(12.6, 14.6, t);
+      var alpha = (1 - smooth(9.3, 10.4, t)) + smooth(11.9, 13.2, t);
       if (alpha > 1) alpha = 1;
 
       var W = S.words;
       var cloud = S.cloud, bud = S.bud, pm = S.petalMap, pp = S.petalPts;
 
       if (tPetal > 0.001) {
+        /* the bloom opens ring by ring, outer petals first: each ring runs its
+           own 3.8s window, so the whole opening is readable over ~6.8s */
         for (var p = 0; p < np; p++) {
           var pt = petals[p];
-          var tilt = 0.10 + (pt.open - 0.10) * open;
+          var around = ((pt.yaw || 0) % (Math.PI * 2)) / (Math.PI * 2);
+          var lag = (pt.ringDepth || 0) * 0.50 + around * 0.55;
+          var op = smooth(14.6 + lag, 18.6 + lag, t);
+          var tilt = 0.10 + (pt.open - 0.10) * op;
           ctA[p] = Math.cos(tilt); stA[p] = Math.sin(tilt);
           cyA[p] = Math.cos(pt.yaw); syA[p] = Math.sin(pt.yaw);
-          byA[p] = pt.baseY - (1 - open) * 0.55;
+          byA[p] = pt.baseY - (1 - op) * 0.55;
           brA[p] = pt.baseR;
-          grA[p] = grow;
+          grA[p] = 0.58 + 0.42 * op;
         }
       }
 
@@ -1342,21 +1376,21 @@ window.LoveAnim = (function () {
       W.aAlpha.needsUpdate = true;
 
       /* ---- stem and leaves draw on ---- */
-      var draw = smooth(14.0, 17.8, t);
+      var draw = smooth(14.4, 20.6, t);
       var F = S.flora;
       for (var f = 0; f < S.floraData.length; f++) {
         var d = S.floraData[f];
-        F.alpha[f] = smooth(d.t - 0.10, d.t + 0.04, draw) * (t > 13 ? 1 : 0);
+        F.alpha[f] = smooth(d.t - 0.10, d.t + 0.04, draw) * (t > 14 ? 1 : 0);
       }
       F.aAlpha.needsUpdate = true;
-      S.floraGroup.visible = t > 13.5;
+      S.floraGroup.visible = t > 14.2;
 
       /* ---- wall ---- */
       var wallOn = 0;
       for (var w = 0; w < S.wall.count; w++) {
         var delay = S.wallDelay[w];
         var inA = smooth(9.5 + delay * 0.7, 10.9 + delay * 0.7, t);
-        var outA = 1 - smooth(13.6 + delay * 0.4, 15.2 + delay * 0.4, t);
+        var outA = 1 - smooth(12.6 + delay * 0.35, 14.0 + delay * 0.35, t);
         var wa = inA * outA * 0.9;
         var e = easeOut(inA);
         var wo = w * 3;
@@ -1585,6 +1619,20 @@ window.LoveEditor = (function () {
   var t0 = 0, frozen = null, started = false, done = false;
   var lastT = -1;
 
+  /* ---- device tier: phones get a lighter scene ---- */
+  var LITE = (function () {
+    try {
+      var coarse = window.matchMedia("(pointer: coarse)").matches;
+      var narrow = Math.min(window.innerWidth, window.innerHeight) <= 820;
+      return coarse || narrow;
+    } catch (e) { return false; }
+  })();
+  var DPR_CAP = LITE ? 1.5 : 2;
+
+  /* ---- frame budget: drop the expensive extras if the phone is struggling ---- */
+  var perfT0 = 0, perfFrames = 0, perfSettled = false;
+  window.__fps = null;
+
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function easeOut(t) { return 1 - Math.pow(1 - clamp(t, 0, 1), 3); }
 
@@ -1594,7 +1642,7 @@ window.LoveEditor = (function () {
     if (!S) return;
     var w = viewport.clientWidth || 1;
     var h = viewport.clientHeight || 1;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
     S.renderer.setPixelRatio(dpr);
     S.renderer.setSize(w, h, false);
     S.camera.aspect = w / h;
@@ -1618,7 +1666,7 @@ window.LoveEditor = (function () {
       phaseEls[i].classList.toggle("is-on", i === phase);
     }
 
-    quoteEl.style.opacity = String(clamp((t - 22.7) / 1.3, 0, 1));
+    quoteEl.style.opacity = String(clamp((t - 22.4) / 1.4, 0, 1));
   }
 
   function frame(now) {
@@ -1633,6 +1681,7 @@ window.LoveEditor = (function () {
       return;
     }
     if (!started) { t0 = now; started = true; }
+    samplePerf(now);
     var t = (now - t0) / 1000;
     if (t > DURATION) { t = DURATION; done = true; }
     window.__t = t;
@@ -1640,6 +1689,25 @@ window.LoveEditor = (function () {
     hud(t);
     LoveEditor.setProgress(Math.floor(LoveEditor.total() * easeOut(t / DURATION)));
     if (!done) requestAnimationFrame(frame);
+  }
+
+  /* Measure real frames for the first 2.5s; if the phone can't hold ~30fps,
+     drop to one pixel per CSS pixel and switch off the additive extras. */
+  function samplePerf(now) {
+    if (perfSettled) return;
+    if (!perfT0) { perfT0 = now; perfFrames = 0; return; }
+    perfFrames++;
+    var el = (now - perfT0) / 1000;
+    if (el < 2.5) return;
+    perfSettled = true;
+    var fps = perfFrames / el;
+    window.__fps = Math.round(fps * 10) / 10;
+    if (fps < 34 && S) {
+      S.renderer.setPixelRatio(1);
+      if (S.stars) S.stars.visible = false;
+      if (S.curtain && S.curtain.mesh) S.curtain.mesh.geometry.instanceCount = 0;
+      S.liteApplied = true;
+    }
   }
 
   function restart() {
@@ -1651,14 +1719,69 @@ window.LoveEditor = (function () {
 
   function boot() {
     var _t0 = performance.now();
-    var atlas = LoveAtlas.build();
+    var atlas = LoveAtlas.build(LITE ? { cellW: 256, cellH: 64 } : null);
     console.log("atlas ms " + Math.round(performance.now() - _t0));
-    S = LoveScene.init(canvas, atlas);
+    try {
+      S = LoveScene.init(canvas, atlas, {
+        lite: LITE,
+        words: LITE ? 2800 : 4600,
+        curtain: LITE ? 150 : 300,
+        stars: LITE ? 120 : 260
+      });
+    } catch (e) {
+      /* no WebGL: keep the page readable instead of a black rectangle */
+      var vp = viewport;
+      vp.classList.add("no-webgl");
+      console.log("webgl failed " + e.message);
+      window.__ready = true;
+      window.__seek = function () {};
+      window.__restart = function () {};
+      quoteEl.style.opacity = "1";
+      return;
+    }
     anim = LoveAnim.make(S);
     LoveEditor.init();
     resize();
     window.addEventListener("resize", resize);
-    viewport.addEventListener("click", function () { restart(); });
+
+    /* a small corner button is the only way to replay; the film never
+       restarts on a tap or a scroll */
+    var replayBtn = document.getElementById("replay");
+    if (replayBtn) replayBtn.addEventListener("click", function (e) { e.stopPropagation(); restart(); });
+
+    /* hold the film until the scene is actually on screen, so scrolling the
+       page down and back up doesn't mean missing it */
+    var armed = false;
+    function arm() {
+      if (armed) return;
+      armed = true;
+      started = false;
+      requestAnimationFrame(frame);
+    }
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].isIntersecting && entries[i].intersectionRatio >= 0.35) {
+            io.disconnect();
+            arm();
+          }
+        }
+      }, { threshold: [0.35, 0.6] });
+      io.observe(viewport);
+      setTimeout(arm, 12000); /* never leave a black frame if the observer never fires */
+    } else {
+      arm();
+    }
+
+    /* don't let the film run on while the tab is in the background */
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        window.__hiddenAt = performance.now();
+      } else if (window.__hiddenAt && started) {
+        t0 += performance.now() - window.__hiddenAt;
+        window.__hiddenAt = 0;
+      }
+    });
 
     var params = new URLSearchParams(window.location.search);
     if (params.has("t")) {
@@ -1672,7 +1795,7 @@ window.LoveEditor = (function () {
 
     window.__restart = restart;
     window.__ready = true;
-    requestAnimationFrame(frame);
+    if (frozen !== null) requestAnimationFrame(frame);
   }
 
   function start() {
