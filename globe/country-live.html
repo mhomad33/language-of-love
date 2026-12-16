@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>i_love_you_globe — Three.js</title>
+<style>
+  :root{
+    --pink:#ff2f86;
+    --pink-soft:#ff5ea8;
+    --turq:#39e6d6;
+    --ink:#050308;
+    --line:rgba(255,47,134,.16);
+    --line2:rgba(255,255,255,.07);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Droid Sans Fallback","Noto Sans CJK SC","Noto Sans Arabic","Noto Sans Devanagari",monospace;
+    --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --serif:Georgia,"Times New Roman","Noto Serif",serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#050308;color:#fff}
+  body{
+    font-family:var(--ui);
+    -webkit-font-smoothing:antialiased;
+    min-height:100dvh;
+    display:flex;justify-content:center;
+    background:
+      radial-gradient(120% 70% at 50% 0%, #14060f 0%, #0a040c 45%, #050308 100%);
+  }
+  .page{
+    width:100%;max-width:460px;min-height:100dvh;
+    padding:calc(env(safe-area-inset-top,0px) + 14px) 12px calc(env(safe-area-inset-bottom,0px) + 14px);
+    display:flex;flex-direction:column;gap:10px;
+  }
+
+  /* ---- mac window ---- */
+  .win{
+    border-radius:16px;
+    border:1px solid var(--line);
+    background:linear-gradient(180deg,#0b0610,#070409);
+    box-shadow:0 24px 70px -30px rgba(255,47,134,.35), 0 0 0 1px rgba(0,0,0,.6) inset;
+    overflow:hidden;
+  }
+  .bar{
+    display:flex;align-items:center;gap:6px;
+    padding:9px 12px;
+    border-bottom:1px solid var(--line2);
+    background:rgba(255,255,255,.02);
+    position:relative;
+  }
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+  .bar .title{
+    position:absolute;left:0;right:0;text-align:center;
+    font-size:11.5px;color:#e9d9e6;letter-spacing:.1px;pointer-events:none;
+  }
+  .bar .url{font-size:10.5px;color:#6d5a6a;margin-left:auto;font-family:var(--mono)}
+
+  /* ---- stage ---- */
+  .stage{
+    position:relative;
+    width:100%;
+    aspect-ratio:1/1.12;
+    flex:0 0 auto;
+    overflow:hidden;
+    background:radial-gradient(75% 75% at 50% 45%, #150a16 0%, #08040c 60%, #050308 100%);
+  }
+  #c{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  .hud{position:absolute;left:14px;top:12px;pointer-events:none;text-shadow:0 1px 10px rgba(0,0,0,.95),0 0 22px rgba(0,0,0,.8)}
+  .stat{margin-bottom:9px}
+  .stat .lbl{font-size:10.5px;color:#c9a9bd;letter-spacing:.2px}
+  .stat .big{display:flex;align-items:baseline;gap:2px;line-height:1}
+  .stat b{font-size:24px;font-weight:700;letter-spacing:-.5px}
+  .stat i{font-style:normal;font-size:11.5px;color:#8d6f83}
+
+  .status{
+    position:absolute;left:0;right:0;bottom:0;
+    display:flex;align-items:center;gap:8px;
+    padding:9px 12px;
+    border-top:1px solid var(--line2);
+    background:linear-gradient(180deg,rgba(8,4,12,.2),rgba(8,4,12,.85));
+    backdrop-filter:blur(3px);
+    font-size:10.5px;color:#7d6678;
+  }
+  .status .items{display:flex;gap:11px;flex:1;min-width:0}
+  .status .items span{display:flex;align-items:center;gap:5px;white-space:nowrap;transition:color .3s}
+  .status .items span i{width:5px;height:5px;border-radius:50%;background:#3a2b37;transition:background .3s,box-shadow .3s}
+  .status .items span.on{color:var(--pink)}
+  .status .items span.on i{background:var(--pink);box-shadow:0 0 8px var(--pink)}
+  .status .timer{font-family:var(--mono);font-size:10px;color:#7d6678;flex:none}
+
+  /* ---- end card ---- */
+  .end{
+    position:absolute;left:0;right:0;bottom:44px;
+    padding:0 26px;
+    text-align:center;
+    opacity:0;transform:translateY(8px);
+    transition:opacity .9s ease,transform .9s ease;
+    pointer-events:none;
+  }
+  .end.show{opacity:1;transform:none;pointer-events:auto}
+  .end .quote{
+    margin:0 0 13px;
+    font-family:var(--serif);font-style:italic;
+    font-size:16px;line-height:1.45;color:#f4e6ef;
+    text-shadow:0 2px 18px rgba(0,0,0,.9);
+  }
+  .end .pill{
+    display:inline-block;
+    padding:11px 22px;border-radius:999px;
+    background:linear-gradient(180deg,#ff4f97,#f0277a);
+    color:#fff;text-decoration:none;font-size:13px;font-weight:600;
+    box-shadow:0 10px 30px -8px rgba(255,47,134,.8), 0 0 0 1px rgba(255,255,255,.16) inset;
+  }
+
+  /* ---- caption ---- */
+  .caption{
+    margin:6px 0 2px;text-align:center;
+    font-size:19px;line-height:1.28;font-weight:700;letter-spacing:-.2px;
+    color:#f7eef4;
+  }
+
+  /* ---- fake editor ---- */
+  .ed{
+    flex:1 1 auto;display:flex;flex-direction:column;min-height:0;
+    border-radius:12px;border:1px solid var(--line2);
+    background:#08050c;overflow:hidden;
+    box-shadow:0 18px 50px -34px rgba(255,47,134,.5);
+  }
+  .tabs{display:flex;gap:2px;padding:0 6px;border-bottom:1px solid var(--line2);background:rgba(255,255,255,.015)}
+  .tab{
+    font-size:10.5px;color:#6f5b6c;padding:8px 9px;border-bottom:1.5px solid transparent;white-space:nowrap;
+  }
+  .tab.on{color:#efe2ea;border-bottom-color:var(--pink);background:rgba(255,47,134,.06)}
+  .code{
+    font-family:var(--mono);font-size:10.5px;line-height:1.62;
+    padding:8px 0;flex:1 1 auto;min-height:104px;overflow:hidden;position:relative;
+  }
+  .ln{display:flex;gap:9px;padding:0 10px 0 8px;white-space:pre;overflow:hidden;width:100%}
+  .ln .n{color:#4a3b49;width:22px;text-align:right;flex:none;user-select:none}
+  .ln .t{color:#c9bcc6;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ln.cur{background:rgba(255,47,134,.05)}
+  .k{color:#8b7a88}.s{color:#7fd9a8}.num{color:#ffb26b}.cm{color:#5d7a63}
+  .caret{display:inline-block;width:6px;height:12px;background:var(--pink);vertical-align:-2px;animation:bl 1s steps(1) infinite}
+  @keyframes bl{50%{opacity:0}}
+  .edstatus{
+    display:flex;gap:12px;align-items:center;
+    padding:6px 10px;border-top:1px solid var(--line2);
+    font-family:var(--mono);font-size:9.5px;color:#6f5b6c;background:rgba(255,255,255,.015);
+  }
+  .edstatus .live{color:#5fd39a}
+  .edstatus .lncol{margin-left:auto}
+
+  @media (min-width:520px){
+    .page{max-width:520px;padding-top:22px}
+    .caption{font-size:21px}
+    .end .quote{font-size:18px}
+  }
+  @media (max-height:700px){
+    .stage{aspect-ratio:1/.92}
+    .caption{font-size:16px}
+    .code{height:104px}
+  }
+  .stage::after{content:'';position:absolute;left:0;right:0;top:0;height:200px;
+    background:linear-gradient(180deg,rgba(6,3,10,.94) 0%,rgba(6,3,10,.80) 38%,rgba(6,3,10,.38) 72%,rgba(6,3,10,0) 100%);
+    pointer-events:none;z-index:2}
+  .hud{position:relative;z-index:3}
+  html.vmode .page{max-width:none;padding-top:0;padding-bottom:0}
+  html.vmode .stage{aspect-ratio:auto;height:56dvh;flex:none}
+  html.vmode .ed{flex:1 1 auto;min-height:0}
+  html.vmode .code{flex:1 1 auto}
+
+  /* ---- retired wall styling ---- */
+  #walls{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+  .wall{position:absolute;inset:0;opacity:0;overflow:hidden;background:radial-gradient(115% 85% at 50% 42%,#3d0726 0%,#280019 58%,#170010 100%);
+        will-change:transform,opacity}
+  .wall span{position:absolute;left:0;top:0;white-space:nowrap;font-weight:800;line-height:1;color:#ff2f86;
+        transform-origin:50% 50%;will-change:transform}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="win">
+    <div class="bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="title">i_love_you_globe — Three.js</span>
+      <span class="url">localhost:5173</span>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="c"></canvas>
+      
+      <div class="hud">
+        <div class="stat"><div class="lbl">sentences</div><div class="big"><b id="cnt">0</b><i>/<span id="tot">0</span></i></div></div>
+        <div class="stat"><div class="lbl">languages</div><div class="big"><b id="lcnt">0</b><i>/189</i></div></div>
+      </div>
+      <div class="end" id="end">
+        <p class="quote">Every country says it differently.<br>Every heart means the same.</p>
+        <a class="pill" href="#">Comment ❤️ for the globe</a>
+      </div>
+      <div class="status">
+        <div class="items">
+          <span data-k="land"><i></i>land</span>
+          <span data-k="words"><i></i>words</span>
+          <span data-k="fly"><i></i>fly-in</span>
+          <span data-k="quote"><i></i>quote</span>
+        </div>
+        <div class="timer" id="timer">00:00</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="caption">pov: i wrote “i love you” <span id="capN">0</span> times…<br>and it became the world</p>
+
+  <div class="ed">
+    <div class="tabs">
+      <span class="tab on">languages.json</span><span class="tab">countries.geo.js</span><span class="tab">globe.js</span>
+    </div>
+    <div class="code" id="code"></div>
+    <div class="edstatus"><span class="live">● live</span><span>JSON</span><span>UTF-8</span><span class="lncol" id="lncol">Ln 1, Col 1</span></div>
+  </div>
+</div>
+
+<script src="data6.js"></script>
+<script type="module">
+import * as THREE from './three.module.js';
+
+const LANGS = window.LANGS;
+const N_LANG = LANGS.length;
+const TOTAL = LANGS.reduce((a, l) => a + l.w, 0);
+const T_END = 48.0;
+
+document.getElementById('tot').textContent = TOTAL.toLocaleString('en-US');
+document.getElementById('capN').textContent = TOTAL.toLocaleString('en-US');
+
+/* ---------- helpers ---------- */
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ss = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function vec(lat, lon) {
+  const la = lat * Math.PI / 180, lo = lon * Math.PI / 180;
+  return new THREE.Vector3(Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo));
+}
+
+let rngState=6137;
+const rng=()=>{rngState=(Math.imul(1664525,rngState)+1013904223)>>>0;return rngState/4294967296;};
+/* ---------- atlas ---------- */
+const COLS = 8, ROWS = 32, CW = 256, CH = 64;
+const atlas = document.createElement('canvas');
+atlas.width = COLS * CW; atlas.height = ROWS * CH;
+const actx = atlas.getContext('2d');
+actx.clearRect(0, 0, atlas.width, atlas.height);
+actx.textAlign = 'center'; actx.textBaseline = 'middle';
+actx.fillStyle = '#fff';
+const FONT = '700 %SPX Georgia, "Times New Roman", "Noto Serif", "Noto Sans", "Droid Sans Fallback", serif';
+LANGS.forEach((l, i) => {
+  const col = i % COLS, row = Math.floor(i / COLS);
+  const cx = col * CW + CW / 2, cy = row * CH + CH / 2;
+  let size = 44;
+  do {
+    actx.font = FONT.replace('%S', size);
+    if (actx.measureText(l.t).width <= CW - 22) break;
+    size -= 2;
+  } while (size > 11);
+  actx.fillText(l.t, cx, cy + 1);
+});
+const atlasTex = new THREE.CanvasTexture(atlas);
+atlasTex.minFilter = THREE.LinearMipmapLinearFilter;
+atlasTex.magFilter = THREE.LinearFilter;
+atlasTex.anisotropy = 4;
+atlasTex.generateMipmaps = true;
+
+/* ---------- scene ---------- */
+const stage = document.getElementById('stage');
+const canvas = document.getElementById('c');
+const mobileBudget = matchMedia("(max-width: 650px)").matches;
+const renderer = new THREE.WebGLRenderer({
+  canvas, antialias: !mobileBudget, alpha: true, powerPreference: "high-performance",
+  preserveDrawingBuffer: /[?&]t=/.test(location.search)
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileBudget ? 1.4 : 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.004, 60);
+
+const globe = new THREE.Group();
+scene.add(globe);
+
+/* land / ocean sphere */
+const landTex = new THREE.TextureLoader().load('./land.png');
+landTex.colorSpace = THREE.SRGBColorSpace;
+landTex.anisotropy = 4;
+const sphere = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 128, 80),
+  new THREE.MeshBasicMaterial({ map: landTex, color: 0xa8a8a8 })
+);
+globe.add(sphere);
+
+/* atmosphere rim */
+const atmo = new THREE.Mesh(
+  new THREE.SphereGeometry(1.055, 64, 48),
+  new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide,
+    uniforms: { uColor: { value: new THREE.Color('#ff2f86').convertLinearToSRGB() } },
+    vertexShader: `varying vec3 vN; varying vec3 vP;
+      void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vP = mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uColor; varying vec3 vN; varying vec3 vP;
+      void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(-vP)));
+        f = pow(clamp(f,0.0,1.0), 5.0);
+        gl_FragColor = vec4(uColor, f * 0.5); }`
+  })
+);
+globe.add(atmo);
+
+/* ---------- words ---------- */
+const N = TOTAL;
+const drawCount = LANGS.reduce((n,l) => n + Math.ceil(l.w / (mobileBudget ? 2 : 1)), 0);
+const geo = new THREE.InstancedBufferGeometry();
+const base = new THREE.PlaneGeometry(1, 0.25);
+geo.index = base.index;
+geo.attributes.position = base.attributes.position;
+geo.attributes.uv = base.attributes.uv;
+geo.instanceCount = drawCount;
+
+const aPos = new Float32Array(drawCount * 3);
+const aCell = new Float32Array(drawCount * 2);
+const aSize = new Float32Array(drawCount);
+const aAppear = new Float32Array(drawCount);
+const aRnd = new Float32Array(drawCount);
+
+/* order: biggest languages first, shuffled inside */
+const order = [];
+for (let i = 0; i < N_LANG; i++) order.push(i);
+let k = 0;
+const langMinAppear = new Float32Array(N_LANG);
+const langFirstIdx = [];
+/* inverse smoothstep for appear times */
+function invSS(u) {
+  let lo = 0, hi = 1;
+  for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (m * m * (3 - 2 * m) < u) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+const appearTimes = [];
+for (let i = 0; i < N; i++) appearTimes.push(invSS((i + 0.5) / N) * 10.0 - 2.881);
+appearTimes.sort((a, b) => a - b);
+
+let logicalIdx = 0;
+for (let li = 0; li < N_LANG; li++) {
+  const L = LANGS[li];
+  langMinAppear[li] = appearTimes[logicalIdx];
+  const sizeBase = 0.0021 * (0.78 + 0.42 * Math.log10(1 + L.s) / 3.2) * (L.n === 'Egyptian Arabic' ? 1.45 : (L.n === 'French' ? 1.02 : 1));
+  for (let j = 0; j < L.w; j++, logicalIdx++) {
+    if (mobileBudget && j % 2) continue;
+    const p = L.p[j];
+    const v = vec(p[1], p[0]);
+    const r = 1.006 + rng() * 0.004;
+    aPos[k * 3] = v.x * r; aPos[k * 3 + 1] = v.y * r; aPos[k * 3 + 2] = v.z * r;
+    const cell = li % (COLS * ROWS);
+    aCell[k * 2] = (cell % COLS) / COLS;
+    aCell[k * 2 + 1] = 1 - (Math.floor(cell / COLS) + 1) / ROWS;
+    aSize[k] = sizeBase * (0.9 + rng() * 0.22);
+    const t0 = appearTimes[logicalIdx];
+    aAppear[k] = t0;
+    if (t0 < langMinAppear[li]) langMinAppear[li] = t0;
+    aRnd[k] = rng();
+    k++;
+  }
+}
+
+geo.setAttribute('iPos', new THREE.InstancedBufferAttribute(aPos, 3));
+geo.setAttribute('iCell', new THREE.InstancedBufferAttribute(aCell, 2));
+geo.setAttribute('iSize', new THREE.InstancedBufferAttribute(aSize, 1));
+geo.setAttribute('iAppear', new THREE.InstancedBufferAttribute(aAppear, 1));
+geo.setAttribute('iRnd', new THREE.InstancedBufferAttribute(aRnd, 1));
+
+const wordMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, depthTest: true,
+  uniforms: {
+    uTime: { value: 0 },
+    uAtlas: { value: atlasTex },
+    uCell: { value: new THREE.Vector2(1 / COLS, 1 / ROWS) },
+    uTurq: { value: new THREE.Color('#3ff0dd').convertLinearToSRGB() },
+    uMag: { value: new THREE.Color('#ff2f86').convertLinearToSRGB() },
+    uDim: { value: 1.0 },
+    uScale: { value: 1.95 }
+  },
+  vertexShader: `
+    attribute vec3 iPos; attribute vec2 iCell; attribute float iSize; attribute float iAppear; attribute float iRnd;
+    uniform float uTime; uniform vec2 uCell; uniform float uScale;
+    varying vec2 vUv; varying float vT;
+    void main(){
+      float p = clamp((uTime - iAppear) / 1.15, 0.0, 1.0);
+      if (p == 0.0) { vUv = vec2(0.0); vT = 0.0; gl_Position = vec4(2.0,2.0,2.0,1.0); return; }
+      float e = 1.0 - pow(1.0 - p, 3.0);
+      vec3 n = normalize(iPos);
+      vec3 start = n * (1.85 + iRnd * 0.9);
+      vec3 pos = mix(start, iPos, e);
+      vec3 up = abs(n.y) > 0.97 ? vec3(1.0,0.0,0.0) : vec3(0.0,1.0,0.0);
+      vec3 t1 = normalize(cross(up, n));
+      vec3 t2 = cross(n, t1);
+      float s = iSize * uScale * (1.0 + 0.9 * (1.0 - e));
+      vec3 world = pos + t1 * position.x * s * 4.0 + t2 * position.y * s * 4.0;
+      vUv = uv * uCell + iCell;
+      vT = p;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
+    }`,
+  fragmentShader: `
+    uniform sampler2D uAtlas; uniform vec3 uTurq; uniform vec3 uMag; uniform float uDim;
+    varying vec2 vUv; varying float vT;
+    void main(){
+      float a = texture2D(uAtlas, vUv).a;
+      a = smoothstep(0.05, 0.55, a);
+      if (a < 0.02) discard;
+      vec3 col = mix(uTurq, uMag, smoothstep(0.35, 1.0, vT));
+      gl_FragColor = vec4(col, a * (0.45 + 0.55 * vT) * uDim);
+    }`
+});
+const words = new THREE.Mesh(geo, wordMat);
+words.frustumCulled = false;
+globe.add(words);
+
+/* ---------- base carpet: oceans only, so the whole sphere reads as words ---------- */
+let baseMat = null, baseMeshRef = null;
+function initBase() {
+  const img = landTex.image;
+  if (!img || !img.width) { setTimeout(initBase, 120); return; }
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 256;
+  const cx = cv.getContext('2d');
+  cx.drawImage(img, 0, 0, 512, 256);
+  const px = cx.getImageData(0, 0, 512, 256).data;
+  const isLand = (lat, lon) => {
+    const u = ((Math.floor(((lon + 180) / 360) * 512)) % 512 + 512) % 512;
+    const v = Math.max(0, Math.min(255, Math.floor(((90 - lat) / 180) * 256)));
+    return px[(v * 512 + u) * 4] > 30;
+  };
+  const pts = [];
+  const step = mobileBudget ? 1.5 : 1.05;
+  for (let la = -78; la <= 82; la += step) {
+    const cl = Math.cos(la * Math.PI / 180);
+    const w = step / Math.max(0.18, cl);
+    for (let lo = -180; lo < 180; lo += w) {
+      if (isLand(la + (rng() - 0.5) * step, lo + (rng() - 0.5) * w)) continue;
+      pts.push([la, lo]);
+    }
+  }
+  const NB = pts.length;
+  const geoB = new THREE.InstancedBufferGeometry();
+  geoB.index = base.index;
+  geoB.attributes.position = base.attributes.position;
+  geoB.attributes.uv = base.attributes.uv;
+  geoB.instanceCount = NB;
+  const bPos = new Float32Array(NB * 3), bCell = new Float32Array(NB * 2), bSize = new Float32Array(NB), bAppear = new Float32Array(NB), bRnd = new Float32Array(NB);
+  for (let i = 0; i < NB; i++) {
+    const v = vec(pts[i][0], pts[i][1]);
+    const rad = 1.0012 + rng() * 0.0012;
+    bPos[i * 3] = v.x * rad; bPos[i * 3 + 1] = v.y * rad; bPos[i * 3 + 2] = v.z * rad;
+    const li = Math.floor(rng() * N_LANG);
+    const cell = li % (COLS * ROWS);
+    bCell[i * 2] = (cell % COLS) / COLS;
+    bCell[i * 2 + 1] = 1 - (Math.floor(cell / COLS) + 1) / ROWS;
+    bSize[i] = 0.0031 * (0.9 + rng() * 0.2);
+    bAppear[i] = appearTimes[Math.floor(rng() * appearTimes.length)];
+    bRnd[i] = rng();
+  }
+  geoB.setAttribute('iPos', new THREE.InstancedBufferAttribute(bPos, 3));
+  geoB.setAttribute('iCell', new THREE.InstancedBufferAttribute(bCell, 2));
+  geoB.setAttribute('iSize', new THREE.InstancedBufferAttribute(bSize, 1));
+  geoB.setAttribute('iAppear', new THREE.InstancedBufferAttribute(bAppear, 1));
+  geoB.setAttribute('iRnd', new THREE.InstancedBufferAttribute(bRnd, 1));
+  baseMat = wordMat.clone();
+  baseMat.uniforms.uDim.value = 0.95;
+  baseMat.uniforms.uScale.value = 2.05;
+  const baseMesh = new THREE.Mesh(geoB, baseMat);
+  baseMesh.frustumCulled = false;
+  globe.add(baseMesh); baseMeshRef = baseMesh;
+  window.__baseCount = NB;
+  window.__globeReady = true;
+}
+initBase();
+
+/* ---------- timeline ---------- */
+const EGYPT = { lat: 30.4, lon: 31.3 };
+const USA = { lat: 39.5, lon: -98.5 };
+const FRANCE = { lat: 46.6, lon: 2.4 };
+const SURF = 1.10, STAND = 1.30, SPACE = 3.05;
+function path(t, t0, t1, A, B, dA, dB) {
+  const u = ss(t0, t1, t);
+  const bell = Math.sin(Math.PI * u);
+  const d = dA + (dB - dA) * u + Math.max(0, SPACE - Math.max(dA, dB)) * bell;
+  const m = ss(0.15, 0.85, u);
+  let dl = B.lon - A.lon;
+  if (dl > 180) dl -= 360;
+  if (dl < -180) dl += 360;
+  return { lat: A.lat + (B.lat - A.lat) * m, lon: A.lon + dl * m, d: d };
+}
+function cameraAt(t) {
+  const pull = ss(43.0, 45.9, t), spin = ss(43.0, 45.9, t);
+  const gLat = lerp(16, 22, ss(0, 7.0, t)), gLon = lerp(-48, 24, ss(0, 7.0, t)), gD = lerp(3.45, 2.95, ss(0, 7.5, t));
+  const A = ST_INFO[0], B = ST_INFO[1], C = ST_INFO[2];
+  let lat, lon, d;
+  if (t < 8.0) { lat = gLat; lon = gLon; d = gD; }
+  else if (t < 14.0) {
+    const u = .985 * ss(8.0, 11.0, t) + .015 * ss(11.0, 14.0, t);
+    lat = lerp(gLat, A.lat, ss(0, 0.78, u)); lon = lerp(gLon, A.lon, ss(0, 0.78, u));
+    d = lerp(gD, A.d, ss(0.08, 1, u));
+  } else if (t < 20.0) {
+    const h = t - 14.0;
+    lat = A.lat + 0.26 * Math.sin(h * 0.33); lon = A.lon + 0.32 * Math.sin(h * 0.26);
+    d = A.d * (1 + 0.010 * Math.sin(h * 0.31));
+  } else if (t < 26.0) {
+    const u = ss(20.0, 26.0, t), m = ss(0.16, 0.86, u), bell = Math.sin(Math.PI * u);
+    lat = lerp(A.lat, B.lat, m); lon = lerp(A.lon, B.lon, m);
+    d = lerp(A.d, B.d, u) + (2.75 - Math.max(A.d, B.d)) * bell;
+  } else if (t < 32.0) {
+    const h = t - 26.0;
+    lat = B.lat + 0.26 * Math.sin(h * 0.33); lon = B.lon + 0.32 * Math.sin(h * 0.26);
+    d = B.d * (1 + 0.010 * Math.sin(h * 0.31));
+  } else if (t < 38.0) {
+    const u = ss(32.0, 38.0, t), m = ss(0.16, 0.86, u), bell = Math.sin(Math.PI * u);
+    lat = lerp(B.lat, C.lat, m); lon = lerp(B.lon, C.lon, m);
+    d = lerp(B.d, C.d, u) + (2.75 - Math.max(B.d, C.d)) * bell;
+  } else if (t < 43.0) {
+    const h = t - 38.0;
+    lat = C.lat + 0.26 * Math.sin(h * 0.33); lon = C.lon + 0.32 * Math.sin(h * 0.26);
+    d = C.d * (1 + 0.010 * Math.sin(h * 0.31));
+  } else { lat = C.lat; lon = C.lon; d = C.d; }
+  lat = lerp(lat, 26.0, pull); lon = lerp(lon, 20.0, pull) + 24.0 * spin; d = lerp(d, 3.70, pull);
+  camera.position.copy(vec(lat, lon).multiplyScalar(d));
+  camera.lookAt(0, 0, 0);
+}
+
+function statusAt(t) {
+  if (t < 2.0) return 'land';
+  if (t < 6.85) return 'words';
+  if (t < 44.0) return 'fly';
+  return 'quote';
+}
+const cntEl = document.getElementById('cnt');
+const lcntEl = document.getElementById('lcnt');
+const timerEl = document.getElementById('timer');
+const endEl = document.getElementById('end');
+const statusEls = [...document.querySelectorAll('.status .items span')];
+
+function updateHud(t) {
+  // sentences appeared
+  let lo = 0, hi = appearTimes.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (appearTimes[m] <= t) lo = m + 1; else hi = m; }
+  cntEl.textContent = lo.toLocaleString('en-US');
+  let lc = 0;
+  for (let i = 0; i < N_LANG; i++) if (langMinAppear[i] <= t) lc++;
+  lcntEl.textContent = lc;
+  const s = Math.min(T_END, t);
+  timerEl.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const st = statusAt(t);
+  statusEls.forEach(e => e.classList.toggle('on', e.dataset.k === st));
+  endEl.classList.toggle('show', t > 45.35);
+}
+
+/* ---------- fake editor ---------- */
+const codeEl = document.getElementById('code');
+const lncolEl = document.getElementById('lncol');
+const edLines = LANGS.map((l, i) => ({ i, w: l.n.length + l.t.length * 1.7 }));
+const byW = edLines.slice().sort((a, b) => a.w - b.w);
+const edOrder = [];
+while (byW.length) { edOrder.push(byW.pop()); if (byW.length) edOrder.push(byW.shift()); }
+const lines = ['['];
+edOrder.forEach(x => { const l = LANGS[x.i]; lines.push('  { "lang": ' + JSON.stringify(l.n) + ', "text": ' + JSON.stringify(l.t) + ', "n": ' + l.w + ' },'); });
+lines.push(']');
+lines.push('// ' + N_LANG + ' languages → ' + TOTAL.toLocaleString('en-US') + ' sentences → one world');
+const LINE_TOTAL = lines.length;
+
+function hl(line) {
+  let out = '';
+  let i = 0;
+  while (i < line.length) {
+    const c = line[i];
+    if (c === '"') {
+      let j = i + 1; while (j < line.length && !(line[j] === '"' && line[j - 1] !== '\\')) j++;
+      out += '<span class="s">' + line.slice(i, j + 1) + '</span>'; i = j + 1;
+    } else if (line.startsWith('//', i)) {
+      out += '<span class="cm">' + line.slice(i) + '</span>'; i = line.length;
+    } else if (/[0-9]/.test(c)) {
+      let j = i; while (j < line.length && /[0-9]/.test(line[j])) j++;
+      out += '<span class="num">' + line.slice(i, j) + '</span>'; i = j;
+    } else if (/[{}\[\]:,]/.test(c)) {
+      out += '<span class="k">' + c + '</span>'; i++;
+    } else { out += c; i++; }
+  }
+  return out;
+}
+
+let lastCodeKey = '';
+function updateCode(t) {
+  // how far through the file we are
+  const p = clamp(t / 6.85, 0, 1);
+  const floatLine = 1 + p * (LINE_TOTAL - 2);
+  const cur = Math.min(LINE_TOTAL - 1, Math.floor(floatLine));
+  const frac = floatLine - Math.floor(floatLine);
+  const curLine = lines[cur] || '';
+  const typedChars = Math.floor(curLine.length * (cur > LINE_TOTAL - 3 ? 1 : clamp(frac * 1.6, 0, 1)));
+  const lh = 17;
+  const view = Math.max(4, Math.min(14, Math.floor(codeEl.clientHeight / lh)));
+  let start = Math.max(0, cur - Math.max(1, view - 3));
+  if (cur > LINE_TOTAL - 3) start = LINE_TOTAL - view;
+  const key = start + ':' + cur + ':' + typedChars;
+  if (key === lastCodeKey) return;
+  lastCodeKey = key;
+  let html = '';
+  for (let i = start; i < Math.min(LINE_TOTAL, start + view); i++) {
+    let txt = lines[i];
+    let caret = '';
+    if (i === cur && cur < LINE_TOTAL - 1) { txt = txt.slice(0, typedChars); caret = '<span class="caret"></span>'; }
+    html += '<div class="ln' + (i === cur ? ' cur' : '') + '"><span class="n">' + (i + 1) + '</span><span class="t">' + hl(txt) + caret + '</span></div>';
+  }
+  codeEl.innerHTML = html;
+  lncolEl.textContent = 'Ln ' + (cur + 1) + ', Col ' + (typedChars + 1);
+}
+
+
+/* ---------- station word fields (words on the country itself) ---------- */
+const ST_INFO = window.STATIONS;
+const borders = ST_INFO.map(st => {
+  const rows = st.r.flat();
+  const west=Math.min(...rows.map(p=>p[0]))-.4, east=Math.max(...rows.map(p=>p[0]))+.4;
+  const south=Math.min(...rows.map(p=>p[1]))-.4, north=Math.max(...rows.map(p=>p[1]))+.4;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil((east-west)*22); cv.height = Math.ceil((north-south)*22);
+  const ctx = cv.getContext('2d'); ctx.fillStyle='rgba(222,85,150,.17)'; ctx.strokeStyle='#ff77ae'; ctx.lineWidth=3;
+  st.r.forEach(r => {ctx.beginPath(); r.forEach(([lo,la],i) => { const x=(lo-west)/(east-west)*cv.width, y=(north-la)/(north-south)*cv.height; if(i) ctx.lineTo(x,y); else ctx.moveTo(x,y); }); ctx.closePath(); ctx.fill(); ctx.stroke();});
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy=2;
+  const rad = Math.PI / 180;
+  const surface = new THREE.SphereGeometry(1.0025,Math.max(12,Math.ceil((east-west)*2)),Math.max(12,Math.ceil((north-south)*2)),(west+180)*rad,(east-west)*rad,(90-north)*rad,(north-south)*rad);
+  const patch = new THREE.Mesh(surface,new THREE.MeshBasicMaterial({map:tx,transparent:true,opacity:0,depthWrite:false,alphaTest:.002}));
+  patch.renderOrder=2; patch.visible=false; globe.add(patch); return patch;
+});
+let stMat = null;
+(function initStations() {
+  const S = window.STATIONS || [];
+  if (!S.length) return;
+  const pos = [], cell = [], siz = [], rot = [], bri = [], sid = [];
+  S.forEach(function (st, si) {
+    let li = 0;
+    for (let i = 0; i < LANGS.length; i++) { if (LANGS[i].n === st.l) { li = i; break; } }
+    const c = li % (COLS * ROWS);
+    const cu = (c % COLS) / COLS, cv = 1 - (Math.floor(c / COLS) + 1) / ROWS;
+    st.p.forEach(function (p) {
+      const v = vec(p[1], p[0]);
+      pos.push(v.x, v.y, v.z);
+      cell.push(cu, cv);
+      siz.push(p[2] * Math.PI / 180 / 4);
+      rot.push(p[3] * Math.PI / 180);
+      bri.push(p[4]);
+      sid.push(si);
+    });
+  });
+  const base = new THREE.PlaneGeometry(1, 0.25);
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = base.index;
+  g.attributes.position = base.attributes.position;
+  g.attributes.uv = base.attributes.uv;
+  g.instanceCount = sid.length;
+  g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('iCell', new THREE.InstancedBufferAttribute(new Float32Array(cell), 2));
+  g.setAttribute('iSize', new THREE.InstancedBufferAttribute(new Float32Array(siz), 1));
+  g.setAttribute('iRot', new THREE.InstancedBufferAttribute(new Float32Array(rot), 1));
+  g.setAttribute('iBright', new THREE.InstancedBufferAttribute(new Float32Array(bri), 1));
+  g.setAttribute('iSt', new THREE.InstancedBufferAttribute(new Float32Array(sid), 1));
+  stMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: true,
+    uniforms: { uAtlas: { value: atlasTex }, uCell: { value: new THREE.Vector2(1 / COLS, 1 / ROWS) },
+                uE: { value: 0 }, uU: { value: 0 }, uF: { value: 0 } },
+    vertexShader: `
+      attribute vec3 iPos; attribute vec2 iCell; attribute float iSize; attribute float iRot; attribute float iBright; attribute float iSt;
+      uniform vec2 uCell; uniform float uE; uniform float uU; uniform float uF;
+      varying vec2 vUv; varying float vB;
+      void main(){
+        vec3 n = normalize(iPos);
+        vec3 up = abs(n.y) > 0.97 ? vec3(1.0,0.0,0.0) : vec3(0.0,1.0,0.0);
+        vec3 t1 = normalize(cross(up, n));
+        vec3 t2 = cross(n, t1);
+        float c = cos(iRot), s = sin(iRot);
+        vec2 q = vec2(position.x * c - position.y * s, position.x * s + position.y * c);
+        vec3 world = n * 1.005 + t1 * q.x * iSize * 4.0 + t2 * q.y * iSize * 4.0;
+        vUv = uv * uCell + iCell;
+        float vis = iSt < 0.5 ? uE : (iSt < 1.5 ? uU : uF);
+        vB = iBright * vis;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D uAtlas;
+      varying vec2 vUv; varying float vB;
+      void main(){
+        float a = texture2D(uAtlas, vUv).a;
+        a = smoothstep(0.05, 0.55, a);
+        if (a < 0.02 || vB < 0.01) discard;
+        vec3 col = vB > 0.91 ? vec3(1.0, 0.63, 0.80) : (vB < 0.55 ? vec3(0.94, 0.24, 0.52) : vec3(1.0, 0.33, 0.64));
+        gl_FragColor = vec4(col, a * min(1.0, vB * 1.25));
+      }`
+  });
+  const m = new THREE.Mesh(g, stMat);
+  m.frustumCulled = false; m.renderOrder=3;
+  globe.add(m);
+  window.__stCount = sid.length;
+})();
+
+/* stations are drawn on the globe; keep the DOM walls hidden */
+function updateWalls(t) {
+  if (stMat) {
+    const vE = ss(9.5, 10.95, t) * (1 - ss(19.4, 20.9, t));
+    const vU = ss(23.2, 25.6, t) * (1 - ss(31.4, 32.9, t));
+    const vF = ss(35.2, 37.6, t) * (1 - ss(42.4, 43.9, t));
+    stMat.uniforms.uE.value = vE;
+    stMat.uniforms.uU.value = vU;
+    stMat.uniforms.uF.value = vF;
+  }
+  const vis = stMat ? [stMat.uniforms.uE.value, stMat.uniforms.uU.value, stMat.uniforms.uF.value] : [0,0,0];
+  borders.forEach((b,i) => {b.visible=vis[i]>.002; b.material.opacity=.82*vis[i];});
+  const keep = 1-Math.max(...vis);
+  wordMat.uniforms.uDim.value *= keep;
+  words.visible = wordMat.uniforms.uDim.value > .004;
+  if(baseMat) { baseMat.uniforms.uDim.value *= keep; baseMeshRef.visible=baseMat.uniforms.uDim.value>.004; }
+
+}
+
+/* ---------- resize + loop ---------- */
+function resize() {
+  const r = stage.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height;
+  camera.updateProjectionMatrix();
+}
+const params = new URLSearchParams(location.search);
+if (params.get('v') === '1') document.documentElement.classList.add('vmode');
+resize();
+new ResizeObserver(() => { resize(); if (window.__renderAt) window.__renderAt(shown); }).observe(stage);
+const fixedT = params.has('t') ? parseFloat(params.get('t')) : null;
+let t0 = null;
+let lastDraw = -1;
+let shown = 0;
+
+function frame(now) {
+  if (window.__paused) { requestAnimationFrame(frame); return; }
+  if (!window.__globeReady) { requestAnimationFrame(frame); return; }
+  if (t0 === null) t0 = now;
+  const t = fixedT !== null ? fixedT : Math.min(T_END, (now-t0)/1000);
+  if (lastDraw === t) return;
+  lastDraw = t;
+  shown = t;
+  wordMat.uniforms.uTime.value = t;
+  if (baseMat) baseMat.uniforms.uTime.value = t;
+  cameraAt(t);
+  { const dd = camera.position.length(); if (baseMat) baseMat.uniforms.uDim.value = 0.95 * Math.min(1, Math.max(0, (dd - 1.45) / 0.9)); wordMat.uniforms.uDim.value = Math.min(1, Math.max(0, (dd - 1.85) / 0.45)); sphere.material.color.setScalar(1 + 1.1 * Math.min(1, Math.max(0, (1.95 - dd) / 0.55))); }
+  updateWalls(t);
+  updateHud(t);
+  updateCode(t);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__globe = { TOTAL, N_LANG, renderer, scene, camera, words };
+let __lastCodeKey = -1;
+window.__renderAt = function (tt) {
+  shown = tt;
+  wordMat.uniforms.uTime.value = tt;
+  if (baseMat) baseMat.uniforms.uTime.value = tt;
+  cameraAt(tt);
+  { const dd2 = camera.position.length(); if (baseMat) baseMat.uniforms.uDim.value = 0.95 * Math.min(1, Math.max(0, (dd2 - 1.45) / 0.9)); wordMat.uniforms.uDim.value = Math.min(1, Math.max(0, (dd2 - 1.85) / 0.45)); sphere.material.color.setScalar(1 + 1.1 * Math.min(1, Math.max(0, (1.95 - dd2) / 0.55))); }
+  updateWalls(tt);
+  updateHud(tt);
+  const ck = tt < 10.6 ? Math.floor(tt * 12) : 999;
+  if (ck !== __lastCodeKey) { __lastCodeKey = ck; updateCode(tt); }
+  renderer.render(scene, camera);
+  return true;
+};
+window.__paused = false;
+</script>
+</body>
+</html>
