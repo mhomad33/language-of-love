@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>i_love_you_globe — watch</title>
+<style>
+  :root{--pink:#ff2f86;--turq:#3ff0dd;--ink:#12000b;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(120% 90% at 50% 0%,#3d0726 0%,#280019 55%,#14000d 100%);
+    color:#ffd9e9;font-family:var(--mono);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:100dvh;padding:18px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+  .wrap{width:100%;max-width:430px;display:flex;flex-direction:column;gap:14px}
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0 2px}
+  .top b{font-size:12px;letter-spacing:.04em;color:#ff8fc0;font-weight:700}
+  .top span{font-size:10px;color:#8d6d82}
+  .frame{
+    position:relative;width:100%;aspect-ratio:9/16;border-radius:18px;overflow:hidden;
+    background:#0d0008;border:1px solid #4a1330;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(255,47,134,.08) inset;
+  }
+  video{width:100%;height:100%;display:block;background:#0d0008;object-fit:contain}
+  .row{display:flex;gap:10px}
+  a.btn{
+    flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
+    text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.02em;
+    padding:13px 14px;border-radius:12px;border:1px solid #5c1a3a;
+    background:linear-gradient(180deg,#2a0a1c,#1b0512);color:#ffd9e9;
+  }
+  a.btn.primary{background:linear-gradient(180deg,var(--pink),#d81f6d);border-color:#ff5ea8;color:#22000f}
+  a.btn:active{transform:translateY(1px)}
+  .foot{font-size:10px;color:#7d6678;text-align:center;line-height:1.6;padding:0 4px}
+  .foot i{color:var(--turq);font-style:normal}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top"><b>i_love_you_globe</b><span>1080x1920 · 48s · 30fps</span></div>
+    <div class="frame">
+      <video id="v" src="../public/globe-48s.mp4" poster="../public/globe-poster.jpg"
+             controls playsinline preload="metadata" webkit-playsinline></video>
+    </div>
+    <div class="row">
+      <a class="btn primary" id="dl" href="../public/globe-48s.mp4" download="i_love_you_globe_48s.mp4">↓ download</a>
+      <a class="btn" href="./">open the globe</a>
+    </div>
+    <div class="foot">Every country says it differently.<br><i>Every heart means the same.</i></div>
+  </div>
+</body>
+</html>
