@@ -326,7 +326,7 @@ appearTimes.sort((a, b) => a - b);
 for (let li = 0; li < N_LANG; li++) {
   const L = LANGS[li];
   langMinAppear[li] = 1e9;
-  const sizeBase = 0.0040 * (0.78 + 0.42 * Math.log10(1 + L.s) / 3.2) * (L.n === 'Egyptian Arabic' ? 1.8 : 1);
+  const sizeBase = 0.0047 * (0.78 + 0.42 * Math.log10(1 + L.s) / 3.2) * (L.n === 'Egyptian Arabic' ? 1.8 : 1);
   for (let j = 0; j < L.w; j++) {
     const p = L.p[j];
     const v = vec(p[1], p[0]);
@@ -386,7 +386,7 @@ const wordMat = new THREE.ShaderMaterial({
       a = smoothstep(0.05, 0.55, a);
       if (a < 0.02) discard;
       vec3 col = mix(uTurq, uMag, smoothstep(0.35, 1.0, vT));
-      gl_FragColor = vec4(col, a * (0.35 + 0.65 * vT));
+      gl_FragColor = vec4(col, a * (0.45 + 0.55 * vT));
     }`
 });
 const words = new THREE.Mesh(geo, wordMat);
@@ -396,10 +396,10 @@ globe.add(words);
 /* ---------- timeline ---------- */
 const EGYPT = { lat: 26.8, lon: 30.6 };
 function cameraAt(t) {
-  const fly = ss(7.7, 10.6, t);
+  const fly = ss(7.1, 9.7, t);
   const back = ss(18.6, 22.4, t);
-  const d = lerp(lerp(3.2, 2.75, ss(0, 8.6, t)), 1.115, fly) + back * (3.08 - 1.115);
-  const lon = lerp(lerp(-48, 24, ss(0, 8.8, t)), EGYPT.lon + 2.2 * ss(11, 18.6, t), fly);
+  const d = lerp(lerp(3.45, 2.98, ss(0, 8.2, t)), 1.115, fly) + back * (3.42 - 1.115);
+  const lon = lerp(lerp(-48, 24, ss(0, 8.8, t)), EGYPT.lon + 2.2 * ss(10, 18.6, t), fly);
   const lat = lerp(lerp(16, 22, ss(0, 8.8, t)), EGYPT.lat, fly);
   const lon2 = lon + back * 0;
   const dir = vec(lat, lon2);
@@ -408,7 +408,7 @@ function cameraAt(t) {
 }
 function statusAt(t) {
   if (t < 2.0) return 'land';
-  if (t < 7.7) return 'words';
+  if (t < 7.1) return 'words';
   if (t < 21.4) return 'fly';
   return 'quote';
 }
@@ -465,7 +465,7 @@ function hl(line) {
 let lastCodeKey = '';
 function updateCode(t) {
   // how far through the file we are
-  const p = clamp(t / 7.7, 0, 1);
+  const p = clamp(t / 7.1, 0, 1);
   const floatLine = 1 + p * (LINE_TOTAL - 2);
   const cur = Math.min(LINE_TOTAL - 1, Math.floor(floatLine));
   const frac = floatLine - Math.floor(floatLine);
