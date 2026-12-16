@@ -290,7 +290,7 @@ landTex.colorSpace = THREE.SRGBColorSpace;
 landTex.anisotropy = 4;
 const sphere = new THREE.Mesh(
   new THREE.SphereGeometry(1, 128, 80),
-  new THREE.MeshBasicMaterial({ map: landTex, color: 0xb4b4b4 })
+  new THREE.MeshBasicMaterial({ map: landTex, color: 0xa8a8a8 })
 );
 globe.add(sphere);
 
@@ -376,8 +376,8 @@ const wordMat = new THREE.ShaderMaterial({
     uCell: { value: new THREE.Vector2(1 / COLS, 1 / ROWS) },
     uTurq: { value: new THREE.Color('#3ff0dd').convertLinearToSRGB() },
     uMag: { value: new THREE.Color('#ff2f86').convertLinearToSRGB() },
-    uDim: { value: 0.86 },
-    uScale: { value: 1.22 }
+    uDim: { value: 1.0 },
+    uScale: { value: 1.95 }
   },
   vertexShader: `
     attribute vec3 iPos; attribute vec2 iCell; attribute float iSize; attribute float iAppear; attribute float iRnd;
@@ -464,7 +464,7 @@ function initBase() {
   geoB.setAttribute('iRnd', new THREE.InstancedBufferAttribute(bRnd, 1));
   baseMat = wordMat.clone();
   baseMat.uniforms.uDim.value = 0.95;
-  baseMat.uniforms.uScale.value = 1.75;
+  baseMat.uniforms.uScale.value = 2.05;
   const baseMesh = new THREE.Mesh(geoB, baseMat);
   baseMesh.frustumCulled = false;
   globe.add(baseMesh);
@@ -505,7 +505,7 @@ function cameraAt(t) {
   else { lat = FRANCE.lat; lon = FRANCE.lon; d = STAND; }
   lat = lerp(lat, 26.0, pull);
   lon = lerp(lon, 20.0, pull) + 360.0 * spin;
-  d = lerp(d, 3.30, pull);
+  d = lerp(d, 2.45, pull);
   lat = lerp(fLat, lat, fly); lon = lerp(fLon, lon, fly); d = lerp(fD, d, fly);
   camera.position.copy(vec(lat, lon).multiplyScalar(d));
   camera.lookAt(0, -0.2 * (1 - fly), 0);
@@ -646,11 +646,11 @@ function buildWall(w, W, H) {
       placed.push({ x: x, y: y, w: ebw, h: ebh });
       const br = ti === 0 ? 0.90 + rnd() * 0.10 : (ti === 1 ? 0.70 + rnd() * 0.28 : (ti === 2 ? 0.50 + rnd() * 0.34 : 0.35 + rnd() * 0.34));
       sp.style.opacity = br.toFixed(3);
-      const cc = rnd();
-      sp.style.color = cc < 0.10 ? '#3ff0dd' : (cc < 0.34 ? '#c2216b' : '#ff2f86');
+      sp.style.color = rnd() < 0.34 ? '#c2216b' : '#ff2f86';
       w.items.push({ el: sp, x: x, y: y, r: (rnd() * 8 - 4), amp: 0.30 + ti * 0.30, ph: rnd() * 6.283, ph2: rnd() * 6.283 });
     }
   });
+  if (w.items.length) { w.items[0].el.style.color = '#ff9ecb'; w.items[0].el.style.opacity = '1'; }
 }
 let wallKey = '';
 function layoutWalls() {
@@ -686,7 +686,7 @@ function updateWalls(t) {
     }
     if (p > any) any = p;
   });
-  globe.visible = any < 0.995;
+  globe.visible = any < 0.85;
 }
 
 /* ---------- resize + loop ---------- */
