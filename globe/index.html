@@ -161,6 +161,23 @@
     .caption{font-size:16px}
     .code{height:104px}
   }
+  .stage::after{content:'';position:absolute;left:0;right:0;top:0;height:200px;
+    background:linear-gradient(180deg,rgba(6,3,10,.94) 0%,rgba(6,3,10,.80) 38%,rgba(6,3,10,.38) 72%,rgba(6,3,10,0) 100%);
+    pointer-events:none;z-index:2}
+  .hud{position:relative;z-index:3}
+  html.vmode .page{max-width:none;padding-top:0;padding-bottom:0}
+  html.vmode .stage{aspect-ratio:auto;height:56dvh;flex:none}
+  html.vmode .ed{flex:1 1 auto;min-height:0}
+  html.vmode .code{flex:1 1 auto}
+
+  /* ---- flat station walls ---- */
+  #walls{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+  .wall{position:absolute;inset:-2%;opacity:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(7,1fr);
+        align-items:center;justify-items:center;background:radial-gradient(115% 85% at 50% 42%,#3d0726 0%,#280019 58%,#170010 100%);
+        will-change:transform,opacity}
+  .wall span{white-space:nowrap;font-weight:800;line-height:1;color:#ff2f86;text-shadow:0 0 20px rgba(255,47,134,.5)}
+  .wall span.t{color:#3ff0dd;text-shadow:0 0 16px rgba(63,240,221,.4)}
+  .wall span.d{color:#b81f66;opacity:.8;text-shadow:none}
 </style>
 </head>
 <body>
@@ -173,6 +190,7 @@
     </div>
     <div class="stage" id="stage">
       <canvas id="c"></canvas>
+      <div id="walls"><div class="wall" id="w-eg"></div><div class="wall" id="w-us"></div><div class="wall" id="w-fr"></div></div>
       <div class="hud">
         <div class="stat"><div class="lbl">sentences</div><div class="big"><b id="cnt">0</b><i>/<span id="tot">0</span></i></div></div>
         <div class="stat"><div class="lbl">languages</div><div class="big"><b id="lcnt">0</b><i>/189</i></div></div>
@@ -204,14 +222,14 @@
   </div>
 </div>
 
-<script src="data4.js"></script>
+<script src="data5.js"></script>
 <script type="module">
 import * as THREE from './three.module.js';
 
 const LANGS = window.LANGS;
 const N_LANG = LANGS.length;
 const TOTAL = LANGS.reduce((a, l) => a + l.w, 0);
-const T_END = 30.0;
+const T_END = 48.0;
 
 document.getElementById('tot').textContent = TOTAL.toLocaleString('en-US');
 document.getElementById('capN').textContent = TOTAL.toLocaleString('en-US');
@@ -322,13 +340,13 @@ function invSS(u) {
   return (lo + hi) / 2;
 }
 const appearTimes = [];
-for (let i = 0; i < N; i++) appearTimes.push(invSS((i + 0.5) / N) * 11.527 - 2.527);
+for (let i = 0; i < N; i++) appearTimes.push(invSS((i + 0.5) / N) * 12.881 - 2.881);
 appearTimes.sort((a, b) => a - b);
 
 for (let li = 0; li < N_LANG; li++) {
   const L = LANGS[li];
   langMinAppear[li] = 1e9;
-  const sizeBase = 0.0040 * (0.78 + 0.42 * Math.log10(1 + L.s) / 3.2) * (L.n === 'Egyptian Arabic' ? 1.45 : (L.n === 'French' ? 1.32 : 1));
+  const sizeBase = 0.0021 * (0.78 + 0.42 * Math.log10(1 + L.s) / 3.2) * (L.n === 'Egyptian Arabic' ? 1.45 : (L.n === 'French' ? 1.02 : 1));
   for (let j = 0; j < L.w; j++) {
     const p = L.p[j];
     const v = vec(p[1], p[0]);
@@ -359,11 +377,13 @@ const wordMat = new THREE.ShaderMaterial({
     uAtlas: { value: atlasTex },
     uCell: { value: new THREE.Vector2(1 / COLS, 1 / ROWS) },
     uTurq: { value: new THREE.Color('#3ff0dd').convertLinearToSRGB() },
-    uMag: { value: new THREE.Color('#ff2f86').convertLinearToSRGB() }
+    uMag: { value: new THREE.Color('#ff2f86').convertLinearToSRGB() },
+    uDim: { value: 1.0 },
+    uScale: { value: 1.30 }
   },
   vertexShader: `
     attribute vec3 iPos; attribute vec2 iCell; attribute float iSize; attribute float iAppear; attribute float iRnd;
-    uniform float uTime; uniform vec2 uCell;
+    uniform float uTime; uniform vec2 uCell; uniform float uScale;
     varying vec2 vUv; varying float vT;
     void main(){
       float p = clamp((uTime - iAppear) / 1.15, 0.0, 1.0);
@@ -374,55 +394,120 @@ const wordMat = new THREE.ShaderMaterial({
       vec3 up = abs(n.y) > 0.97 ? vec3(1.0,0.0,0.0) : vec3(0.0,1.0,0.0);
       vec3 t1 = normalize(cross(up, n));
       vec3 t2 = cross(n, t1);
-      float s = iSize * (1.0 + 0.9 * (1.0 - e));
+      float s = iSize * uScale * (1.0 + 0.9 * (1.0 - e));
       vec3 world = pos + t1 * position.x * s * 4.0 + t2 * position.y * s * 4.0;
       vUv = uv * uCell + iCell;
       vT = p;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
     }`,
   fragmentShader: `
-    uniform sampler2D uAtlas; uniform vec3 uTurq; uniform vec3 uMag;
+    uniform sampler2D uAtlas; uniform vec3 uTurq; uniform vec3 uMag; uniform float uDim;
     varying vec2 vUv; varying float vT;
     void main(){
       float a = texture2D(uAtlas, vUv).a;
       a = smoothstep(0.05, 0.55, a);
       if (a < 0.02) discard;
       vec3 col = mix(uTurq, uMag, smoothstep(0.35, 1.0, vT));
-      gl_FragColor = vec4(col, a * (0.45 + 0.55 * vT));
+      gl_FragColor = vec4(col, a * (0.45 + 0.55 * vT) * uDim);
     }`
 });
 const words = new THREE.Mesh(geo, wordMat);
 words.frustumCulled = false;
 globe.add(words);
 
+/* ---------- base carpet: oceans only, so the whole sphere reads as words ---------- */
+let baseMat = null;
+function initBase() {
+  const img = landTex.image;
+  if (!img || !img.width) { setTimeout(initBase, 120); return; }
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 256;
+  const cx = cv.getContext('2d');
+  cx.drawImage(img, 0, 0, 512, 256);
+  const px = cx.getImageData(0, 0, 512, 256).data;
+  const isLand = (lat, lon) => {
+    const u = ((Math.floor(((lon + 180) / 360) * 512)) % 512 + 512) % 512;
+    const v = Math.max(0, Math.min(255, Math.floor(((90 - lat) / 180) * 256)));
+    return px[(v * 512 + u) * 4] > 30;
+  };
+  const pts = [];
+  const step = 1.25;
+  for (let la = -78; la <= 82; la += step) {
+    const cl = Math.cos(la * Math.PI / 180);
+    const w = step / Math.max(0.18, cl);
+    for (let lo = -180; lo < 180; lo += w) {
+      if (isLand(la + (Math.random() - 0.5) * step, lo + (Math.random() - 0.5) * w)) continue;
+      pts.push([la, lo]);
+    }
+  }
+  const NB = pts.length;
+  const geoB = new THREE.InstancedBufferGeometry();
+  geoB.index = base.index;
+  geoB.attributes.position = base.attributes.position;
+  geoB.attributes.uv = base.attributes.uv;
+  geoB.instanceCount = NB;
+  const bPos = new Float32Array(NB * 3), bCell = new Float32Array(NB * 2), bSize = new Float32Array(NB), bAppear = new Float32Array(NB), bRnd = new Float32Array(NB);
+  for (let i = 0; i < NB; i++) {
+    const v = vec(pts[i][0], pts[i][1]);
+    const rad = 1.0012 + Math.random() * 0.0012;
+    bPos[i * 3] = v.x * rad; bPos[i * 3 + 1] = v.y * rad; bPos[i * 3 + 2] = v.z * rad;
+    const li = Math.floor(Math.random() * N_LANG);
+    const cell = li % (COLS * ROWS);
+    bCell[i * 2] = (cell % COLS) / COLS;
+    bCell[i * 2 + 1] = 1 - (Math.floor(cell / COLS) + 1) / ROWS;
+    bSize[i] = 0.0031 * (0.9 + Math.random() * 0.2);
+    bAppear[i] = appearTimes[Math.floor(Math.random() * appearTimes.length)];
+    bRnd[i] = Math.random();
+  }
+  geoB.setAttribute('iPos', new THREE.InstancedBufferAttribute(bPos, 3));
+  geoB.setAttribute('iCell', new THREE.InstancedBufferAttribute(bCell, 2));
+  geoB.setAttribute('iSize', new THREE.InstancedBufferAttribute(bSize, 1));
+  geoB.setAttribute('iAppear', new THREE.InstancedBufferAttribute(bAppear, 1));
+  geoB.setAttribute('iRnd', new THREE.InstancedBufferAttribute(bRnd, 1));
+  baseMat = wordMat.clone();
+  baseMat.uniforms.uDim.value = 0.95;
+  baseMat.uniforms.uScale.value = 1.30;
+  const baseMesh = new THREE.Mesh(geoB, baseMat);
+  baseMesh.frustumCulled = false;
+  globe.add(baseMesh);
+  window.__baseCount = NB;
+  window.__globeReady = true;
+}
+initBase();
+
 /* ---------- timeline ---------- */
 const EGYPT = { lat: 30.4, lon: 31.3 };
 const USA = { lat: 39.5, lon: -98.5 };
 const FRANCE = { lat: 46.6, lon: 2.4 };
-const SURF = 1.10;
-function hop(t, t0, t1, A, B, peak) {
+const SURF = 1.10, STAND = 1.30, SPACE = 3.05;
+function path(t, t0, t1, A, B, dA, dB) {
   const u = ss(t0, t1, t);
-  const d = SURF + (peak - SURF) * Math.sin(Math.PI * u);
-  const lat = A.lat + (B.lat - A.lat) * u;
+  const bell = Math.sin(Math.PI * u);
+  const d = dA + (dB - dA) * u + Math.max(0, SPACE - Math.max(dA, dB)) * bell;
+  const m = ss(0.15, 0.85, u);
   let dl = B.lon - A.lon;
   if (dl > 180) dl -= 360;
   if (dl < -180) dl += 360;
-  const lon = A.lon + dl * u;
-  return { lat: lat, lon: lon, d: d };
+  return { lat: A.lat + (B.lat - A.lat) * m, lon: A.lon + dl * m, d: d };
 }
 function cameraAt(t) {
-  const fly = ss(6.85, 9.0, t);
-  const pull = ss(22.4, 27.2, t);
-  const fLat = lerp(16, 22, ss(0, 8.8, t));
-  const fLon = lerp(-48, 24, ss(0, 8.8, t));
-  const fD = lerp(3.45, 2.98, ss(0, 8.2, t));
+  const fly = ss(10.0, 13.0, t);
+  const pull = ss(38.0, 44.0, t);
+  const spin = ss(38.0, 44.0, t);
+  const fLat = lerp(16, 22, ss(0, 12.0, t));
+  const fLon = lerp(-48, 24, ss(0, 12.0, t));
+  const fD = lerp(3.45, 2.98, ss(0, 11.5, t));
   let lat, lon, d;
-  if (t < 11.6) { lat = EGYPT.lat; lon = EGYPT.lon; d = SURF; }
-  else if (t < 14.4) { const h = hop(t, 11.6, 14.4, EGYPT, USA, 3.15); lat = h.lat; lon = h.lon; d = h.d; }
-  else if (t < 17.0) { lat = USA.lat; lon = USA.lon; d = SURF; }
-  else if (t < 19.8) { const h = hop(t, 17.0, 19.8, USA, FRANCE, 3.15); lat = h.lat; lon = h.lon; d = h.d; }
-  else { lat = FRANCE.lat; lon = FRANCE.lon; d = SURF; }
-  lat = lerp(lat, 32.7, pull); lon = lerp(lon, 32.9, pull); d = lerp(d, 3.42, pull);
+  if (t < 10.0) { lat = fLat; lon = fLon; d = fD; }
+  else if (t < 13.0) { const pp = path(t, 10.0, 13.0, {lat:fLat,lon:fLon}, EGYPT, fD, STAND); lat = pp.lat; lon = pp.lon; d = pp.d; }
+  else if (t < 18.0) { lat = EGYPT.lat; lon = EGYPT.lon; d = STAND; }
+  else if (t < 23.0) { const pp = path(t, 18.0, 23.0, EGYPT, USA, STAND, STAND); lat = pp.lat; lon = pp.lon; d = pp.d; }
+  else if (t < 28.0) { lat = USA.lat; lon = USA.lon; d = STAND; }
+  else if (t < 33.0) { const pp = path(t, 28.0, 33.0, USA, FRANCE, STAND, STAND); lat = pp.lat; lon = pp.lon; d = pp.d; }
+  else { lat = FRANCE.lat; lon = FRANCE.lon; d = STAND; }
+  lat = lerp(lat, 26.0, pull);
+  lon = lerp(lon, 20.0, pull) + 360.0 * spin;
+  d = lerp(d, 3.30, pull);
   lat = lerp(fLat, lat, fly); lon = lerp(fLon, lon, fly); d = lerp(fD, d, fly);
   camera.position.copy(vec(lat, lon).multiplyScalar(d));
   camera.lookAt(0, -0.2 * (1 - fly), 0);
@@ -430,7 +515,7 @@ function cameraAt(t) {
 function statusAt(t) {
   if (t < 2.0) return 'land';
   if (t < 6.85) return 'words';
-  if (t < 27.2) return 'fly';
+  if (t < 44.0) return 'fly';
   return 'quote';
 }
 const cntEl = document.getElementById('cnt');
@@ -451,7 +536,7 @@ function updateHud(t) {
   timerEl.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const st = statusAt(t);
   statusEls.forEach(e => e.classList.toggle('on', e.dataset.k === st));
-  endEl.classList.toggle('show', t > 27.2);
+  endEl.classList.toggle('show', t > 44.2);
 }
 
 /* ---------- fake editor ---------- */
@@ -514,6 +599,56 @@ function updateCode(t) {
   lncolEl.textContent = 'Ln ' + (cur + 1) + ', Col ' + (typedChars + 1);
 }
 
+
+/* ---------- flat station walls ---------- */
+const WALL_DEF = [{id:'w-eg', word:'بحبك'}, {id:'w-us', word:'I love you'}, {id:'w-fr', word:"Je t'aime"}];
+const WALL_T = [[11.5,13.0,18.0,18.7],[21.3,23.0,28.0,28.7],[31.3,33.0,38.0,38.7]];
+const wallEls = WALL_DEF.map((w, wi) => {
+  const el = document.getElementById(w.id);
+  const cells = [];
+  for (let i = 0; i < 21; i++) {
+    const sp = document.createElement('span');
+    sp.textContent = w.word;
+    sp.className = (i % 7 === 3) ? 't' : ((i % 5 === 2) ? 'd' : '');
+    el.appendChild(sp); cells.push(sp);
+  }
+  return { el: el, word: w.word, cells: cells };
+});
+let wallKey = '';
+function layoutWalls() {
+  const r = stage.getBoundingClientRect();
+  const key = Math.round(r.width) + 'x' + Math.round(r.height);
+  if (key === wallKey) return;
+  wallKey = key;
+  const cw = (r.width / 3) * 0.90, ch = (r.height / 7) * 0.66;
+  wallEls.forEach(function (w) {
+    const fw = cw / (w.word.length * 0.56);
+    const fs = Math.max(8, Math.min(fw, ch));
+    w.cells.forEach(function (sp) { sp.style.fontSize = fs.toFixed(2) + 'px'; });
+  });
+}
+function wallOp(t, w) {
+  if (t < w[0] || t > w[3]) return 0;
+  if (t < w[1]) return ss(w[0], w[1], t);
+  if (t < w[2]) return 1;
+  return 1 - ss(w[2], w[3], t);
+}
+function updateWalls(t) {
+  layoutWalls();
+  let any = 0;
+  wallEls.forEach(function (w, i) {
+    const W = WALL_T[i], p = wallOp(t, W), el = w.el;
+    if (p <= 0.002) { if (el.style.opacity !== '0') { el.style.opacity = '0'; } return; }
+    const sc = (1.40 - 0.40 * ss(W[0], W[1], t)) * (1 - 0.09 * ss(W[2], W[3], t)) * (1 + 0.015 * Math.sin(t * 0.7 + i));
+    const dx = Math.sin(t * 0.37 + i * 2.1) * 8;
+    const dy = Math.sin(t * 0.29 + i * 1.3) * 12;
+    el.style.opacity = p.toFixed(3);
+    el.style.transform = 'translate3d(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px,0) scale(' + sc.toFixed(4) + ')';
+    if (p > any) any = p;
+  });
+  globe.visible = any < 0.995;
+}
+
 /* ---------- resize + loop ---------- */
 function resize() {
   const r = stage.getBoundingClientRect();
@@ -525,16 +660,20 @@ window.addEventListener('resize', resize);
 resize();
 
 const params = new URLSearchParams(location.search);
+if (params.get('v') === '1') document.documentElement.classList.add('vmode');
 const fixedT = params.has('t') ? parseFloat(params.get('t')) : null;
 let t0 = performance.now();
 let shown = 0;
 
 function frame(now) {
+  if (window.__paused) { requestAnimationFrame(frame); return; }
   let t = fixedT !== null ? fixedT : (now - t0) / 1000;
   if (fixedT === null && t > T_END + 3.5) { t0 = now - T_END * 1000; t = T_END; }  // loop
   shown = t;
   wordMat.uniforms.uTime.value = t;
+  if (baseMat) { baseMat.uniforms.uTime.value = t; const dd = camera.position.length(); baseMat.uniforms.uDim.value = 0.88 * Math.min(1, Math.max(0, (dd - 1.45) / 0.9)); }
   cameraAt(t);
+  updateWalls(t);
   updateHud(t);
   updateCode(t);
   renderer.render(scene, camera);
@@ -542,6 +681,20 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 window.__globe = { TOTAL, N_LANG, renderer, scene, camera, words };
+let __lastCodeKey = -1;
+window.__renderAt = function (tt) {
+  shown = tt;
+  wordMat.uniforms.uTime.value = tt;
+  if (baseMat) baseMat.uniforms.uTime.value = tt;
+  cameraAt(tt);
+  updateWalls(tt);
+  updateHud(tt);
+  const ck = tt < 10.6 ? Math.floor(tt * 12) : 999;
+  if (ck !== __lastCodeKey) { __lastCodeKey = ck; updateCode(tt); }
+  renderer.render(scene, camera);
+  return true;
+};
+window.__paused = false;
 </script>
 </body>
 </html>
