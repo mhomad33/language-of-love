@@ -172,12 +172,10 @@
 
   /* ---- flat station walls ---- */
   #walls{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-  .wall{position:absolute;inset:-2%;opacity:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(7,1fr);
-        align-items:center;justify-items:center;background:radial-gradient(115% 85% at 50% 42%,#3d0726 0%,#280019 58%,#170010 100%);
+  .wall{position:absolute;inset:0;opacity:0;overflow:hidden;background:radial-gradient(115% 85% at 50% 42%,#3d0726 0%,#280019 58%,#170010 100%);
         will-change:transform,opacity}
-  .wall span{white-space:nowrap;font-weight:800;line-height:1;color:#ff2f86;text-shadow:0 0 20px rgba(255,47,134,.5)}
-  .wall span.t{color:#3ff0dd;text-shadow:0 0 16px rgba(63,240,221,.4)}
-  .wall span.d{color:#b81f66;opacity:.8;text-shadow:none}
+  .wall span{position:absolute;left:0;top:0;white-space:nowrap;font-weight:800;line-height:1;color:#ff2f86;
+        transform-origin:50% 50%;will-change:transform}
 </style>
 </head>
 <body>
@@ -292,7 +290,7 @@ landTex.colorSpace = THREE.SRGBColorSpace;
 landTex.anisotropy = 4;
 const sphere = new THREE.Mesh(
   new THREE.SphereGeometry(1, 128, 80),
-  new THREE.MeshBasicMaterial({ map: landTex })
+  new THREE.MeshBasicMaterial({ map: landTex, color: 0xb4b4b4 })
 );
 globe.add(sphere);
 
@@ -378,8 +376,8 @@ const wordMat = new THREE.ShaderMaterial({
     uCell: { value: new THREE.Vector2(1 / COLS, 1 / ROWS) },
     uTurq: { value: new THREE.Color('#3ff0dd').convertLinearToSRGB() },
     uMag: { value: new THREE.Color('#ff2f86').convertLinearToSRGB() },
-    uDim: { value: 1.0 },
-    uScale: { value: 1.30 }
+    uDim: { value: 0.86 },
+    uScale: { value: 1.22 }
   },
   vertexShader: `
     attribute vec3 iPos; attribute vec2 iCell; attribute float iSize; attribute float iAppear; attribute float iRnd;
@@ -431,7 +429,7 @@ function initBase() {
     return px[(v * 512 + u) * 4] > 30;
   };
   const pts = [];
-  const step = 1.25;
+  const step = 1.05;
   for (let la = -78; la <= 82; la += step) {
     const cl = Math.cos(la * Math.PI / 180);
     const w = step / Math.max(0.18, cl);
@@ -466,7 +464,7 @@ function initBase() {
   geoB.setAttribute('iRnd', new THREE.InstancedBufferAttribute(bRnd, 1));
   baseMat = wordMat.clone();
   baseMat.uniforms.uDim.value = 0.95;
-  baseMat.uniforms.uScale.value = 1.30;
+  baseMat.uniforms.uScale.value = 1.75;
   const baseMesh = new THREE.Mesh(geoB, baseMat);
   baseMesh.frustumCulled = false;
   globe.add(baseMesh);
@@ -600,32 +598,67 @@ function updateCode(t) {
 }
 
 
-/* ---------- flat station walls ---------- */
-const WALL_DEF = [{id:'w-eg', word:'بحبك'}, {id:'w-us', word:'I love you'}, {id:'w-fr', word:"Je t'aime"}];
+/* ---------- flat station walls: scattered words with depth ---------- */
+const WALL_DEF = [{id:'w-eg', word:'\u0628\u062d\u0628\u0643', seed:7}, {id:'w-us', word:'I love you', seed:19}, {id:'w-fr', word:"Je t'aime", seed:31}];
 const WALL_T = [[11.5,13.0,18.0,18.7],[21.3,23.0,28.0,28.7],[31.3,33.0,38.0,38.7]];
-const wallEls = WALL_DEF.map((w, wi) => {
-  const el = document.getElementById(w.id);
-  const cells = [];
-  for (let i = 0; i < 21; i++) {
-    const sp = document.createElement('span');
-    sp.textContent = w.word;
-    sp.className = (i % 7 === 3) ? 't' : ((i % 5 === 2) ? 'd' : '');
-    el.appendChild(sp); cells.push(sp);
-  }
-  return { el: el, word: w.word, cells: cells };
-});
+const wallEls = WALL_DEF.map(function (w) { return {el: document.getElementById(w.id), word: w.word, seed: w.seed, items: []}; });
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function buildWall(w, W, H) {
+  const el = w.el, rnd = mulberry32(w.seed), placed = [];
+  el.innerHTML = ''; w.items = [];
+  const tiers = [[0.170, 3], [0.122, 10], [0.084, 24], [0.056, 55]];
+  tiers.forEach(function (tk, ti) {
+    const fs = Math.max(8, tk[0] * W);
+    for (let k = 0; k < tk[1]; k++) {
+      const sp = document.createElement('span');
+      sp.textContent = w.word;
+      sp.style.fontSize = fs.toFixed(2) + 'px';
+      el.appendChild(sp);
+      const bw = sp.offsetWidth, bh = sp.offsetHeight;
+      const rad = 4 * Math.PI / 180;
+      const ebw = bw * Math.cos(rad) + bh * Math.sin(rad);
+      const ebh = bw * Math.sin(rad) + bh * Math.cos(rad);
+      const mayClip = rnd() < 0.22;
+      let ok = false, x = 0, y = 0;
+      for (let tr = 0; tr < 400 && !ok; tr++) {
+        if (mayClip) {
+          x = -0.13 * W + rnd() * (1.24 * W);
+          y = -0.11 * H + rnd() * (1.22 * H);
+          if (x + bw < 0.10 * W || x > 0.90 * W || y + bh < 0.06 * H || y > 0.94 * H) continue;
+        } else {
+          x = 0.02 * W + rnd() * Math.max(1, (0.96 * W - bw));
+          y = 0.03 * H + rnd() * Math.max(1, (0.94 * H - bh));
+        }
+        ok = true;
+        for (let q = 0; q < placed.length; q++) {
+          const p = placed[q];
+          if (x < p.x + p.w + 6 && x + ebw + 6 > p.x && y < p.y + p.h + 5 && y + ebh + 5 > p.y) { ok = false; break; }
+        }
+      }
+      if (!ok) { sp.remove(); continue; }
+      placed.push({ x: x, y: y, w: ebw, h: ebh });
+      const br = ti === 0 ? 0.90 + rnd() * 0.10 : (ti === 1 ? 0.70 + rnd() * 0.28 : (ti === 2 ? 0.50 + rnd() * 0.34 : 0.35 + rnd() * 0.34));
+      sp.style.opacity = br.toFixed(3);
+      const cc = rnd();
+      sp.style.color = cc < 0.10 ? '#3ff0dd' : (cc < 0.34 ? '#c2216b' : '#ff2f86');
+      w.items.push({ el: sp, x: x, y: y, r: (rnd() * 8 - 4), amp: 0.30 + ti * 0.30, ph: rnd() * 6.283, ph2: rnd() * 6.283 });
+    }
+  });
+}
 let wallKey = '';
 function layoutWalls() {
   const r = stage.getBoundingClientRect();
   const key = Math.round(r.width) + 'x' + Math.round(r.height);
   if (key === wallKey) return;
   wallKey = key;
-  const cw = (r.width / 3) * 0.90, ch = (r.height / 7) * 0.66;
-  wallEls.forEach(function (w) {
-    const fw = cw / (w.word.length * 0.56);
-    const fs = Math.max(8, Math.min(fw, ch));
-    w.cells.forEach(function (sp) { sp.style.fontSize = fs.toFixed(2) + 'px'; });
-  });
+  wallEls.forEach(function (w) { buildWall(w, r.width, r.height); });
 }
 function wallOp(t, w) {
   if (t < w[0] || t > w[3]) return 0;
@@ -639,11 +672,18 @@ function updateWalls(t) {
   wallEls.forEach(function (w, i) {
     const W = WALL_T[i], p = wallOp(t, W), el = w.el;
     if (p <= 0.002) { if (el.style.opacity !== '0') { el.style.opacity = '0'; } return; }
-    const sc = (1.40 - 0.40 * ss(W[0], W[1], t)) * (1 - 0.09 * ss(W[2], W[3], t)) * (1 + 0.015 * Math.sin(t * 0.7 + i));
-    const dx = Math.sin(t * 0.37 + i * 2.1) * 8;
-    const dy = Math.sin(t * 0.29 + i * 1.3) * 12;
+    const sc = (1.40 - 0.40 * ss(W[0], W[1], t)) * (1 - 0.09 * ss(W[2], W[3], t));
+    const bx = Math.sin(t * 0.21 + i * 2.1) * 10;
+    const by = Math.sin(t * 0.17 + i * 1.3) * 8;
     el.style.opacity = p.toFixed(3);
-    el.style.transform = 'translate3d(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px,0) scale(' + sc.toFixed(4) + ')';
+    el.style.transform = 'scale(' + sc.toFixed(4) + ')';
+    const items = w.items;
+    for (let k = 0; k < items.length; k++) {
+      const it = items[k];
+      const ox = bx * it.amp * (1 + 0.5 * Math.sin(t * 0.29 + it.ph));
+      const oy = by * it.amp * (1 + 0.5 * Math.sin(t * 0.24 + it.ph2));
+      it.el.style.transform = 'translate3d(' + (it.x + ox).toFixed(2) + 'px,' + (it.y + oy).toFixed(2) + 'px,0) rotate(' + it.r.toFixed(2) + 'deg)';
+    }
     if (p > any) any = p;
   });
   globe.visible = any < 0.995;
